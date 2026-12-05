@@ -10,7 +10,7 @@ services:
     volumes:
       - db_data:/var/lib/mysql
     ports:
-      - "127.0.0.1:3307:3306"   # use port 3307 on your PC so it never clashes with a local MySQL
+      - "127.0.0.1:13306:3306"   # 13306 is outside Windows' reserved port ranges
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD"]
       interval: 10s
@@ -31,7 +31,7 @@ services:
       - ./backend/models:/code/models       # trained model files (.pt) from your laptop
       - uploads:/code/uploads               # uploaded PDFs
     ports:
-      - "8000:8000"
+      - "8500:8000"
     depends_on:
       db:
         condition: service_healthy

@@ -9,3 +9,6 @@ numpy
 scikit-learn
 pymupdf
 joblib
+pwdlib[argon2]
+PyJWT
+email-validator

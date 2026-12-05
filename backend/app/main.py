@@ -1,22 +1,34 @@
-import os
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 
-app = FastAPI(title="Financial Error Detection API")
+from .database import Base, engine
+from . import models  # noqa: F401  (registers the tables)
+from .routers import auth
 
-# Allow the React frontend to call this API
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    Base.metadata.create_all(bind=engine)   # creates missing tables
+    yield
+
+
+app = FastAPI(title="FinSight AI API", lifespan=lifespan)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-engine = create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True)
+app.include_router(auth.router)
 
 
 @app.get("/health")
+@app.get("/api/health")
 def health():
     with engine.connect() as conn:
         conn.execute(text("SELECT 1"))   # fails if MySQL is not reachable
