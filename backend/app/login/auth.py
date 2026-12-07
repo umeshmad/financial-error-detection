@@ -8,7 +8,7 @@ from ..database import get_db
 from ..deps import get_current_user
 from ..security import create_acess_token,hash_password,verify_password
 
-router=APIRouter(prefix="/api/auth")
+router = APIRouter(prefix="/api/auth")
 
 # to avaoid timming attack
 _DUMMY_HASH=hash_password("not-a-real-password")

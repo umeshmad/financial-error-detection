@@ -5,7 +5,7 @@ const CorrectedReportsPage = lazy(() => import('./financial_reports'))
 const DocumentManagementPage = lazy(() => import('./upload_documnet'))
 const ExecutiveDashboardPage = lazy(() => import('./dashboard'))
 const AuthenticationPage = lazy(() => import('./log_in'))
-const TransactionsPage = lazy(() => import('./financial_validation'))
+const TransactionsPage = lazy(() => import('./Transaction'))
 
 const pages = [
   {

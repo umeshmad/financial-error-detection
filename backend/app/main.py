@@ -6,7 +6,7 @@ from sqlalchemy import text
 
 from .database import Base, engine
 from . import models  # noqa: F401  (registers the tables)
-from .routers import auth
+from .login import auth
 
 
 @asynccontextmanager
