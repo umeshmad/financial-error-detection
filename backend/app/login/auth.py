@@ -18,11 +18,11 @@ def register(data: schemas.RegisterIn, db: Session = Depends(get_db)):
     email=data.email.lower()
     if db.scalar(select(models.User).where(models.User.email==email)):
         raise HTTPException(409,"An account with this email already exists")
-    is_first_user=db.scalar(select(func.count(models.Users.id)==0))
+    is_first_user=db.scalar(select(func.count(models.User.id))) == 0
     user=models.User(
         email=email,
         full_name=data.full_name.strip(),
-        hash_password=hash_password(data.password),
+        hashed_password=hash_password(data.password),
         role="admin" if is_first_user else "accountant",
     )
     db.add(user)
@@ -40,7 +40,7 @@ def login(data:schemas.LoginIn, db:Session=Depends(get_db)):
     user=db.scalar(select(models.User).where(models.User.email==data.email.lower()))
     hashed=user.hashed_password if user else _DUMMY_HASH
     password_Ok=verify_password(data.password,hashed)
-    if user is None or not password_Ok or not user.is_Active:
+    if user is None or not password_Ok or not user.is_active:
         raise HTTPException(401,"Incorrect email or password.")
     token=create_acess_token(user.id,user.role)
     return schemas.TokenOut(access_token=token, user=user)

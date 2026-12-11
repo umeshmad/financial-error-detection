@@ -33,7 +33,7 @@ def page_text_in_rows(page):
 
 def read_file(file_byte,filename):
     filename=filename.lower()
-    alt_text=""
+    all_text=""
     method=[]
     if filename.endswith(".pdf"):
         pdf=fitz.open(stream=file_byte, filetype="pdf")
@@ -41,7 +41,7 @@ def read_file(file_byte,filename):
         for page in pdf:
             text=page_text_in_rows(page)
 
-            if len(pdf.strip())<30:
+            if len(text.strip())<30:
                 picture=page.get_pixmap(dpi=300)
                 image=Image.open(io.BytesIO(picture.tobytes("png")))
                 text=ocr_image(image)

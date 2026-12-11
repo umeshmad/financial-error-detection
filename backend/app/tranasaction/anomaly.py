@@ -3,7 +3,7 @@ from pathlib import Path
 import os
 import joblib
 import pandas as pd
-from ...ml import features
+from ml import features
 from .checks import INVOICE_TYPES
 
 MODEL_DIR=Path(os.getenv("MODEL_DIR","models"))

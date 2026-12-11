@@ -4,10 +4,13 @@ python-multipart
 sqlalchemy
 pymysql
 cryptography
+pdfplumber
+PyMuPDF
+pytesseract
+Pillow
 pandas
 numpy
 scikit-learn
-pymupdf
 joblib
 pwdlib[argon2]
 PyJWT

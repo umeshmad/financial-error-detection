@@ -7,6 +7,10 @@ from sqlalchemy import text
 from .database import Base, engine
 from . import models  # noqa: F401  (registers the tables)
 from .login import auth
+from .upload import document
+from .tranasaction import anomalies, transactions
+from .dashboard import dashboard
+from .report import reports
 
 
 @asynccontextmanager
@@ -25,6 +29,11 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(document.router)
+app.include_router(transactions.router)
+app.include_router(anomalies.router)
+app.include_router(dashboard.router)
+app.include_router(reports.router)
 
 
 @app.get("/health")

@@ -19,9 +19,9 @@ class User(Base):
 class Document(Base):
     __tablename__="Document"
     id:Mapped[int]=mapped_column(primary_key=True)
-    owner_id:Mapped[int]=mapped_column(String(500))
+    owner_id:Mapped[int]=mapped_column(ForeignKey("users.id"))
+    filename:Mapped[str]=mapped_column(String(255))
     stored_path:Mapped[str]=mapped_column(String(500))
-    stored_path: Mapped[str] = mapped_column(String(400))
     document_type: Mapped[str] = mapped_column(String(40))
     read_method: Mapped[str] = mapped_column(String(40))  # "text" or "text,OCR"
     extracted: Mapped[Optional[dict]] = mapped_column(JSON)
@@ -31,7 +31,7 @@ class Transaction(Base):
     __tablename__ = "transactions"
     id: Mapped[int] = mapped_column(primary_key=True)
     txn_id: Mapped[str] = mapped_column(String(32), unique=True, index=True)
-    document_id: Mapped[int] = mapped_column(ForeignKey("documents.id"))
+    document_id: Mapped[int] = mapped_column(ForeignKey("Document.id"))
     doc_type: Mapped[str] = mapped_column(String(40), index=True)
     txn_date: Mapped[Optional[date]] = mapped_column(Date, index=True)
     party: Mapped[Optional[str]] = mapped_column(String(200), index=True) 

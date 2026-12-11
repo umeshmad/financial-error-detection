@@ -24,12 +24,13 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: mysql+pymysql://${MYSQL_USER}:${MYSQL_PASSWORD}@db:3306/${MYSQL_DATABASE}
+      UPLOAD_DIR: /code/uploads
       WATCHFILES_FORCE_POLLING: "true"      # makes auto-reload work on Windows
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
     volumes:
-      - ./backend/app:/code/app             # live code edits
-      - ./backend/models:/code/models       # trained model files (.pt) from your laptop
-      - uploads:/code/uploads               # uploaded PDFs
+      - "./backend/app:/code/app"             # live code edits
+      - "./backend/models:/code/models"       # trained model files (.pt) from your laptop
+      - "uploads:/code/uploads"               # uploaded PDFs
     ports:
       - "8500:8000"
     depends_on:
@@ -40,7 +41,7 @@ services:
     build: ./frontend
     restart: unless-stopped
     environment:
-      VITE_API_URL: http://localhost:8000
+      VITE_API_URL: http://localhost:8500
     volumes:
       - ./frontend:/app
       - /app/node_modules                   # keep the container's own node_modules

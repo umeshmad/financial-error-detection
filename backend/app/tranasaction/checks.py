@@ -15,11 +15,14 @@ def to_money(number):
         return None
     return Decimal(str(round(number,2)))
 
-def run_check(doc_type,data):
+def run_checks(doc_type,data):
     if doc_type in INVOICE_TYPES:
-        check_invoice(data)
-    if doc_type=="bank_statement":
-        check_bank_statement(data)
+        return check_invoice(data)
+    if doc_type == "bank_statement":
+        return check_bank_statement(data)
+    if doc_type == "financial_register":
+        return check_register(data)
+    return []
 
 def is_missing(problem):
     return problem["message"].startswith(("Could not", "No "))
@@ -35,7 +38,8 @@ def judge(problems, flagged, approved, anomaly=False):
 
 def summarize(doc_type,data,filename):
     if doc_type in INVOICE_TYPES:
-        return{"txn_date":to_date(data.get("date")),"Party":data.get("party"),"reference":data.get("number"),"recorded_sum": to_money(data.get("total"))}
+        return {"txn_date":to_date(data.get("date")), "party":data.get("party"),
+                "reference":data.get("number"), "recorded_sum":to_money(data.get("total"))}
 
     if doc_type == "bank_statement":
         rows = data.get("transactions", [])
@@ -48,7 +52,7 @@ def breakdown(doc_type, data):
 
     if doc_type in INVOICE_TYPES:
         items = data.get("line_items", [])
-        items_sum = round(sum(i["amount"] or 0 for i in items))
+        items_sum = round(sum(i["amount"] or 0 for i in items), 2)
         subtotal = items_sum if items else (data.get("subtotal") or 0)
         tax = data.get("tax") or 0
         expected = round(subtotal + tax, 2)
@@ -77,7 +81,7 @@ def override_total(doc_type,data):
         data["total"]=breakdown(doc_type,data)["expected_total"]
     elif doc_type=="bank_statement":
         balances=[r["balance"] for r in data.get("transactions", []) if r["balance"] is not None]
-    if balances:
+        if balances:
             data["closing_balance"] = balances[-1]
     return data
 

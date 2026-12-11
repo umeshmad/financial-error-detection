@@ -20,10 +20,10 @@ def clean_number(text):
         return None
     text=str(text).strip()
 
-    is_negative=text.startswith("(") or text.startwith("-") or text.upper().endswith("DR")
+    is_negative=text.startswith("(") or text.startswith("-") or text.upper().endswith("DR")
 
-    text=re.sub(r"[^\d,.]","",text).strip(",.")
-    if text == None:
+    text=re.sub(r"[^\d,.]","",text).strip(",.").replace(",", "")
+    if not text:
         return None
 
     try:
