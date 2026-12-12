@@ -72,11 +72,18 @@ def load_generator_files():
 
 if find("*metadata*.csv") is not None:
     tx = load_generator_files()
-else:                                   
-    tx = pd.read_csv(gt / "transactions.csv")
-    tx = tx.merge(pd.read_csv(data_dir / "splits.csv"), on="scenario_id", how="left")
-if tx["split"].isna().any():
-    raise SystemExit("Some rows have no split.")
+else:
+    transactions_path = gt / "transactions.csv"
+    if not transactions_path.exists():
+        transactions_path = data_dir / "transactions.csv"
+    if not transactions_path.exists():
+        raise SystemExit(f"No transactions.csv found in {gt} or {data_dir}.")
+    tx = pd.read_csv(transactions_path)
+    splits_path = data_dir / "splits.csv"
+    if not splits_path.exists():
+        splits_path = gt / "splits.csv"
+    if "split" not in tx and splits_path.exists():
+        tx = tx.merge(pd.read_csv(splits_path), on="scenario_id", how="left")
 if "label" in tx:                     
     tx["is_error"] = (tx["label"] == 1).astype(int)
     tx["unclear"] = (tx["label"] == -1)
@@ -85,6 +92,27 @@ else:
     bad = set(errs["scenario_id"]) if len(errs) else set()
     tx["is_error"] = tx["scenario_id"].isin(bad).astype(int)
     tx["unclear"] = False
+if "split" not in tx:
+    scenario_not_clean = (tx["is_error"].astype(bool) | tx["unclear"]).groupby(tx["scenario_id"]).transform("any")
+    clean_scenarios = np.array(sorted(tx.loc[~scenario_not_clean, "scenario_id"].unique()))
+    rng = np.random.default_rng(args.seed)
+    rng.shuffle(clean_scenarios)
+    n_clean = len(clean_scenarios)
+    split_by_scenario = {s: "train" for s in clean_scenarios[: int(0.70 * n_clean)]}
+    split_by_scenario.update({
+        s: "validation"
+        for s in clean_scenarios[int(0.70 * n_clean): int(0.85 * n_clean)]
+    })
+    split_by_scenario.update({
+        s: "test"
+        for s in clean_scenarios[int(0.85 * n_clean):]
+    })
+    bad_scenarios = tx.loc[scenario_not_clean, "scenario_id"].unique()
+    split_by_scenario.update({s: "test" for s in bad_scenarios})
+    tx["split"] = tx["scenario_id"].map(split_by_scenario)
+    print("   no split file found; created scenario-level splits:", pd.Series(split_by_scenario).value_counts().to_dict())
+if tx["split"].isna().any():
+    raise SystemExit("Some rows have no split.")
 print(f"   {len(tx)} documents in {tx['scenario_id'].nunique()} scenarios; "
       f"{int(tx['is_error'].sum())} documents have a recorded error, {int(tx['unclear'].sum())} are unclear (left out of the test metrics)")
 

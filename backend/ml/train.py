@@ -24,7 +24,7 @@ ap=argparse.ArgumentParser()
 ap.add_argument("--processed", default="backend/ml/processed", help="output folder of preprocess.py")
 ap.add_argument("--out", default="backend/models", help="where to save the models")
 ap.add_argument("--percentile", type=float, default=99.0, help="threshold = this percentile of errors on NORMAL validation data" )
-ap.add_argument("--epoches", type=int, default=300)
+ap.add_argument("--epochs", type=int, default=300, help="maximum number of autoencoder training epochs")
 ap.add_argument("--seed", type=int, default=42)
 
 args=ap.parse_args()
@@ -36,8 +36,9 @@ torch.manual_seed(args.seed)
 device="cuda" if torch.cuda.is_available() else "cpu"
 
 class Autoencoder(nn.Module):
-    def __init__(self, n_in:int, hidden:int=16, bottleneck:int=4):
+    def __init__(self, n_in:int, hidden:int=16, bottleneck:int=4, dropout:float=0.0):
         super().__init__()
+        self.dropout = dropout
 
         self.encoder = nn.Sequential(
             nn.Linear(n_in, hidden),
@@ -56,11 +57,12 @@ class Autoencoder(nn.Module):
         )
 
     def forward(self, x):
-        return self.decoder(self.encoder(x))
+        code = nn.functional.dropout(self.encoder(x), self.dropout, self.training)
+        return self.decoder(code)
 
-def train_autoencoder(Xtr, Xval, epoches):
-    model = Autoencoder(Xtr.shape[1]).to(device)
-    opt = torch.optim.Adam(model.parameters(), lr=1e-3)
+def train_autoencoder(Xtr, Xval, epoches, hidden=16, bottleneck=4, lr=1e-3, dropout=0.0):
+    model = Autoencoder(Xtr.shape[1], hidden, bottleneck, dropout).to(device)
+    opt = torch.optim.Adam(model.parameters(), lr=lr)
     loss_fn = nn.MSELoss()
     loader = DataLoader(
         TensorDataset(torch.tensor(Xtr, dtype=torch.float32)),
@@ -128,13 +130,19 @@ def metrics(name, y, flag, score):
     return result
 
 def main():
-    proc,out_dir=path(args.processed),path(args.out)
-    out_dir.mkdir(parent=True, exit_ok=True)
+    proc,out_dir=path.Path(args.processed),path.Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
     print(f"torch {torch.__version__}, device: {device}")
 
-    cfg=json.load((proc/"preprocess_config.json").read_text())
+    best_params_path = proc / "best_params.json"
+    params = {"hidden": 16, "bottleneck": 4, "dropout": 0.0, "lr": 1e-3, "percentile": args.percentile}
+    if best_params_path.exists():
+        params.update(json.loads(best_params_path.read_text())["best_params"])
+        print("using tuned parameters:", params)
+
+    cfg=json.loads((proc/"preprocess_config.json").read_text())
     scaler=joblib.load((proc/"scaler.joblib"))
-    Xtr, Xva, Xte=(np.load(proc/f"X_{k}.npy")for k in ("train","Val","test"))
+    Xtr, Xva, Xte=(np.load(proc/f"X_{k}.npy")for k in ("train","val","test"))
     y=np.load(proc/"y_test.npy")
 
     cols = cfg["features"]
@@ -143,15 +151,18 @@ def main():
           f"test: {len(Xte)} (errors in test: {int(y.sum())})")
 
     print("\nTraining Autoencoder ...")
-    ae = train_autoencoder(Xtr, Xva, args.epochs)
-    ae_thr = float(np.percentile(recon_error(ae, Xva), args.percentile))
+    ae = train_autoencoder(
+        Xtr, Xva, args.epochs, params["hidden"], params["bottleneck"],
+        params["lr"], params["dropout"]
+    )
+    ae_thr = float(np.percentile(recon_error(ae, Xva), params["percentile"]))
 
     # Isolation Forest
     print("\nTraining Isolation Forest ...")
     iso=IsolationForest(n_estimators=300,random_state=args.seed).fit(Xtr)
     if_score=lambda X:-iso.score_samples(X)
-    if_thr = float(np.percentile(if_score(Xva), args.percentile))
-    print(f"\nthresholds (percentile {args.percentile}): autoencoder {ae_thr:.5f}, "
+    if_thr = float(np.percentile(if_score(Xva), params["percentile"]))
+    print(f"\nthresholds (percentile {params['percentile']}): autoencoder {ae_thr:.5f}, "
           f"isolation forest {if_thr:.5f}")
     
 
@@ -167,7 +178,7 @@ def main():
         print("sanity check (payment/total x10 on validation rows), share flagged:", sanity)
 
     # evaluation on the untouched test split
-    result = {"validation_false_positive_target": round(100 - args.percentile, 2)}
+    result = {"validation_false_positive_target": round(100 - params["percentile"], 2)}
     ae_s, if_s = recon_error(ae, Xte), if_score(Xte)
     ae_f, if_f = (ae_s > ae_thr).astype(int), (if_s > if_thr).astype(int)
     print("\nTEST SPLIT RESULTS")
@@ -187,8 +198,10 @@ def main():
     torch.save(ae.cpu().state_dict(), out_dir / "autoencoder.pt")
     joblib.dump(scaler, out_dir / "scaler.joblib")           # copy for the backend
     joblib.dump(iso, out_dir / "isolation_forest.joblib")
-    config = {"features": cols, "medians": cfg["medians"], "n_in": len(cols), "hidden": 16, "bottleneck": 4,
-              "percentile": args.percentile, "autoencoder_threshold": ae_thr,
+    config = {"features": cols, "medians": cfg["medians"], "n_in": len(cols),
+              "hidden": params["hidden"], "bottleneck": params["bottleneck"],
+              "dropout": params["dropout"], "learning_rate": params["lr"],
+              "percentile": params["percentile"], "autoencoder_threshold": ae_thr,
               "isolation_forest_threshold": if_thr, "seed": args.seed,
               "torch_version": torch.__version__,
               "train_rows": len(Xtr), "validation_rows": len(Xva), "test_rows": len(Xte)}
