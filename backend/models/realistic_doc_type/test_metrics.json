@@ -1,0 +1,54 @@
+{
+  "test_data_used_for_threshold_selection": false,
+  "thresholds": {
+    "sales_invoice": 1.2481735578591833,
+    "supplier_invoice": 1.2870676932032343,
+    "payment_receipt": 1.1300813343690517
+  },
+  "overall_test_metrics": {
+    "rows": 2519,
+    "precision": 0.7709,
+    "recall": 0.3935,
+    "f1": 0.521,
+    "accuracy": 0.7102,
+    "tp": 397,
+    "fp": 118,
+    "fn": 612,
+    "tn": 1392
+  },
+  "test_metrics_by_document_type": {
+    "sales_invoice": {
+      "rows": 1026,
+      "precision": 0.6915,
+      "recall": 0.3155,
+      "f1": 0.4333,
+      "accuracy": 0.6686,
+      "tp": 130,
+      "fp": 58,
+      "fn": 282,
+      "tn": 556
+    },
+    "supplier_invoice": {
+      "rows": 646,
+      "precision": 0.8542,
+      "recall": 0.4556,
+      "f1": 0.5942,
+      "accuracy": 0.7399,
+      "tp": 123,
+      "fp": 21,
+      "fn": 147,
+      "tn": 355
+    },
+    "payment_receipt": {
+      "rows": 847,
+      "precision": 0.7869,
+      "recall": 0.4404,
+      "f1": 0.5647,
+      "accuracy": 0.7379,
+      "tp": 144,
+      "fp": 39,
+      "fn": 183,
+      "tn": 481
+    }
+  }
+}

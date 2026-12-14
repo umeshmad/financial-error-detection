@@ -1,0 +1,323 @@
+{
+  "test_data_used_for_threshold_selection": false,
+  "lof_thresholds_from_tuning": {
+    "sales_invoice": 1.271279536605398,
+    "supplier_invoice": 1.5225930420505396,
+    "payment_receipt": 2.289267115707763
+  },
+  "autoencoder_thresholds_from_tuning": {
+    "sales_invoice": 0.12929312884807587,
+    "supplier_invoice": 0.2939912676811218,
+    "payment_receipt": 0.21198397874832153
+  },
+  "autoencoder_thresholds_for_combined_or": {
+    "sales_invoice": 0.11227211356163025,
+    "supplier_invoice": 0.2520710527896881,
+    "payment_receipt": 0.08204350620508194
+  },
+  "combined_or_validation_selection": {
+    "sales_invoice": {
+      "target_fn": 4,
+      "max_fp": 59,
+      "lof_threshold": 1.271279536605398,
+      "autoencoder_threshold_for_combined_or": 0.11227211356163025,
+      "autoencoder": {
+        "rows": 870,
+        "precision": 0.8423,
+        "recall": 0.9767,
+        "f1": 0.9045,
+        "accuracy": 0.9391,
+        "tp": 251,
+        "fp": 47,
+        "fn": 6,
+        "tn": 566
+      },
+      "lof": {
+        "rows": 870,
+        "precision": 0.8596,
+        "recall": 0.9767,
+        "f1": 0.9144,
+        "accuracy": 0.946,
+        "tp": 251,
+        "fp": 41,
+        "fn": 6,
+        "tn": 572
+      },
+      "combined_or": {
+        "rows": 870,
+        "precision": 0.8262,
+        "recall": 0.9805,
+        "f1": 0.8968,
+        "accuracy": 0.9333,
+        "tp": 252,
+        "fp": 53,
+        "fn": 5,
+        "tn": 560
+      }
+    },
+    "supplier_invoice": {
+      "target_fn": 3,
+      "max_fp": 14,
+      "lof_threshold": 1.5225930420505396,
+      "autoencoder_threshold_for_combined_or": 0.2520710527896881,
+      "autoencoder": {
+        "rows": 542,
+        "precision": 1.0,
+        "recall": 0.7738,
+        "f1": 0.8725,
+        "accuracy": 0.9299,
+        "tp": 130,
+        "fp": 0,
+        "fn": 38,
+        "tn": 374
+      },
+      "lof": {
+        "rows": 542,
+        "precision": 0.9822,
+        "recall": 0.9881,
+        "f1": 0.9852,
+        "accuracy": 0.9908,
+        "tp": 166,
+        "fp": 3,
+        "fn": 2,
+        "tn": 371
+      },
+      "combined_or": {
+        "rows": 542,
+        "precision": 0.9822,
+        "recall": 0.9881,
+        "f1": 0.9852,
+        "accuracy": 0.9908,
+        "tp": 166,
+        "fp": 3,
+        "fn": 2,
+        "tn": 371
+      }
+    },
+    "payment_receipt": {
+      "target_fn": 3,
+      "max_fp": 27,
+      "lof_threshold": 2.289267115707763,
+      "autoencoder_threshold_for_combined_or": 0.08204350620508194,
+      "autoencoder": {
+        "rows": 699,
+        "precision": 0.9676,
+        "recall": 0.9944,
+        "f1": 0.9808,
+        "accuracy": 0.99,
+        "tp": 179,
+        "fp": 6,
+        "fn": 1,
+        "tn": 513
+      },
+      "lof": {
+        "rows": 699,
+        "precision": 0.9365,
+        "recall": 0.9833,
+        "f1": 0.9593,
+        "accuracy": 0.9785,
+        "tp": 177,
+        "fp": 12,
+        "fn": 3,
+        "tn": 507
+      },
+      "combined_or": {
+        "rows": 699,
+        "precision": 0.9375,
+        "recall": 1.0,
+        "f1": 0.9677,
+        "accuracy": 0.9828,
+        "tp": 180,
+        "fp": 12,
+        "fn": 0,
+        "tn": 507
+      }
+    }
+  },
+  "overall_test_metrics": {
+    "autoencoder_tuned_threshold": {
+      "rows": 2116,
+      "precision": 0.9211,
+      "recall": 0.9059,
+      "f1": 0.9135,
+      "accuracy": 0.9509,
+      "tp": 549,
+      "fp": 47,
+      "fn": 57,
+      "tn": 1463
+    },
+    "autoencoder_inside_or": {
+      "rows": 2116,
+      "precision": 0.8972,
+      "recall": 0.9356,
+      "f1": 0.916,
+      "accuracy": 0.9509,
+      "tp": 567,
+      "fp": 65,
+      "fn": 39,
+      "tn": 1445
+    },
+    "three_separate_lofs": {
+      "rows": 2116,
+      "precision": 0.8844,
+      "recall": 0.9719,
+      "f1": 0.9261,
+      "accuracy": 0.9556,
+      "tp": 589,
+      "fp": 77,
+      "fn": 17,
+      "tn": 1433
+    },
+    "combined_or": {
+      "rows": 2116,
+      "precision": 0.864,
+      "recall": 0.9851,
+      "f1": 0.9206,
+      "accuracy": 0.9513,
+      "tp": 597,
+      "fp": 94,
+      "fn": 9,
+      "tn": 1416
+    }
+  },
+  "test_metrics_by_document_type": {
+    "sales_invoice": {
+      "autoencoder_tuned_threshold": {
+        "rows": 871,
+        "precision": 0.8667,
+        "recall": 0.9611,
+        "f1": 0.9114,
+        "accuracy": 0.9449,
+        "tp": 247,
+        "fp": 38,
+        "fn": 10,
+        "tn": 576
+      },
+      "autoencoder_inside_or": {
+        "rows": 871,
+        "precision": 0.8251,
+        "recall": 0.9728,
+        "f1": 0.8929,
+        "accuracy": 0.9311,
+        "tp": 250,
+        "fp": 53,
+        "fn": 7,
+        "tn": 561
+      },
+      "separate_lof": {
+        "rows": 871,
+        "precision": 0.8137,
+        "recall": 0.9689,
+        "f1": 0.8845,
+        "accuracy": 0.9254,
+        "tp": 249,
+        "fp": 57,
+        "fn": 8,
+        "tn": 557
+      },
+      "combined_or": {
+        "rows": 871,
+        "precision": 0.774,
+        "recall": 0.9728,
+        "f1": 0.8621,
+        "accuracy": 0.9082,
+        "tp": 250,
+        "fp": 73,
+        "fn": 7,
+        "tn": 541
+      }
+    },
+    "supplier_invoice": {
+      "autoencoder_tuned_threshold": {
+        "rows": 545,
+        "precision": 0.9921,
+        "recall": 0.7396,
+        "f1": 0.8475,
+        "accuracy": 0.9174,
+        "tp": 125,
+        "fp": 1,
+        "fn": 44,
+        "tn": 375
+      },
+      "autoencoder_inside_or": {
+        "rows": 545,
+        "precision": 0.9928,
+        "recall": 0.8107,
+        "f1": 0.8925,
+        "accuracy": 0.9394,
+        "tp": 137,
+        "fp": 1,
+        "fn": 32,
+        "tn": 375
+      },
+      "separate_lof": {
+        "rows": 545,
+        "precision": 0.9653,
+        "recall": 0.9882,
+        "f1": 0.9766,
+        "accuracy": 0.9853,
+        "tp": 167,
+        "fp": 6,
+        "fn": 2,
+        "tn": 370
+      },
+      "combined_or": {
+        "rows": 545,
+        "precision": 0.9653,
+        "recall": 0.9882,
+        "f1": 0.9766,
+        "accuracy": 0.9853,
+        "tp": 167,
+        "fp": 6,
+        "fn": 2,
+        "tn": 370
+      }
+    },
+    "payment_receipt": {
+      "autoencoder_tuned_threshold": {
+        "rows": 700,
+        "precision": 0.9568,
+        "recall": 0.9833,
+        "f1": 0.9699,
+        "accuracy": 0.9843,
+        "tp": 177,
+        "fp": 8,
+        "fn": 3,
+        "tn": 512
+      },
+      "autoencoder_inside_or": {
+        "rows": 700,
+        "precision": 0.9424,
+        "recall": 1.0,
+        "f1": 0.9704,
+        "accuracy": 0.9843,
+        "tp": 180,
+        "fp": 11,
+        "fn": 0,
+        "tn": 509
+      },
+      "separate_lof": {
+        "rows": 700,
+        "precision": 0.9251,
+        "recall": 0.9611,
+        "f1": 0.9428,
+        "accuracy": 0.97,
+        "tp": 173,
+        "fp": 14,
+        "fn": 7,
+        "tn": 506
+      },
+      "combined_or": {
+        "rows": 700,
+        "precision": 0.9231,
+        "recall": 1.0,
+        "f1": 0.96,
+        "accuracy": 0.9786,
+        "tp": 180,
+        "fp": 15,
+        "fn": 0,
+        "tn": 505
+      }
+    }
+  }
+}

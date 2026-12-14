@@ -1,0 +1,119 @@
+{
+  "selection_source": "labeled validation split only",
+  "test_data_used_for_tuning": false,
+  "target_validation_fn_total": 10,
+  "max_validation_fp_total": 100,
+  "trials_per_document_type": 300,
+  "fixed_settings": {
+    "learning_rate": 0.001,
+    "batch_size": 64,
+    "early_stopping_patience": 20
+  },
+  "grid": {
+    "hidden": [
+      8,
+      16,
+      32,
+      64
+    ],
+    "bottleneck": [
+      2,
+      4,
+      6,
+      8
+    ],
+    "dropout": [
+      0.0,
+      0.1,
+      0.2,
+      0.3
+    ],
+    "epochs": [
+      50,
+      100,
+      200,
+      300,
+      400
+    ]
+  },
+  "validation_totals": {
+    "tp": 596,
+    "fp": 45,
+    "fn": 9,
+    "tn": 1461
+  },
+  "by_document_type": {
+    "sales_invoice": {
+      "best_params": {
+        "hidden": 16,
+        "bottleneck": 4,
+        "dropout": 0.3,
+        "epochs": 50
+      },
+      "threshold": 0.12929312884807587,
+      "target_validation_fn": 4,
+      "validation_fp_budget": 41,
+      "clean_validation_loss": 0.07350131124258041,
+      "validation_metrics": {
+        "rows": 870,
+        "precision": 0.8741,
+        "recall": 0.9728,
+        "f1": 0.9208,
+        "tp": 250,
+        "fp": 36,
+        "fn": 7,
+        "tn": 577
+      },
+      "trials_completed": 300,
+      "full_grid_size": 320
+    },
+    "supplier_invoice": {
+      "best_params": {
+        "hidden": 8,
+        "bottleneck": 2,
+        "dropout": 0.0,
+        "epochs": 50
+      },
+      "threshold": 0.2939912676811218,
+      "target_validation_fn": 3,
+      "validation_fp_budget": 25,
+      "clean_validation_loss": 0.06911767274141312,
+      "validation_metrics": {
+        "rows": 542,
+        "precision": 0.9766,
+        "recall": 0.994,
+        "f1": 0.9853,
+        "tp": 167,
+        "fp": 4,
+        "fn": 1,
+        "tn": 370
+      },
+      "trials_completed": 300,
+      "full_grid_size": 320
+    },
+    "payment_receipt": {
+      "best_params": {
+        "hidden": 8,
+        "bottleneck": 2,
+        "dropout": 0.0,
+        "epochs": 200
+      },
+      "threshold": 0.21198397874832153,
+      "target_validation_fn": 3,
+      "validation_fp_budget": 34,
+      "clean_validation_loss": 0.02176726423203945,
+      "validation_metrics": {
+        "rows": 699,
+        "precision": 0.9728,
+        "recall": 0.9944,
+        "f1": 0.9835,
+        "tp": 179,
+        "fp": 5,
+        "fn": 1,
+        "tn": 514
+      },
+      "trials_completed": 300,
+      "full_grid_size": 320
+    }
+  }
+}

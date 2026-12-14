@@ -1,0 +1,25 @@
+{
+  "document_type": "bank_statement",
+  "lof_params": {
+    "n_neighbors": 75,
+    "leaf_size": 10,
+    "metric": "minkowski",
+    "p": 3
+  },
+  "threshold": 1.612684921573331,
+  "threshold_source": "labeled validation split",
+  "validation_metrics": {
+    "rows": 18976,
+    "precision": 0.6629,
+    "recall": 0.0205,
+    "f1": 0.0397,
+    "tp": 59,
+    "fp": 30,
+    "fn": 2821,
+    "tn": 16066
+  },
+  "target_validation_fn": 9,
+  "validation_fp_budget": 91,
+  "train_rows": 75586,
+  "parameters_are_tuned": true
+}

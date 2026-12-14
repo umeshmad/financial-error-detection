@@ -1,0 +1,93 @@
+{
+  "selection_source": "labeled validation split only",
+  "test_data_used_for_threshold_selection": false,
+  "target_validation_fn_total": 25,
+  "max_validation_fp_total": 200,
+  "thresholds_by_document_type": {
+    "sales_invoice": 1.2309280360213213,
+    "supplier_invoice": 1.214055144351104,
+    "payment_receipt": 1.0682085250261317
+  },
+  "validation_metrics_by_document_type": {
+    "sales_invoice": {
+      "rows": 715,
+      "precision": 0.3361,
+      "recall": 0.402,
+      "f1": 0.3661,
+      "accuracy": 0.8014,
+      "tp": 41,
+      "fp": 81,
+      "fn": 61,
+      "tn": 532
+    },
+    "supplier_invoice": {
+      "rows": 441,
+      "precision": 0.4368,
+      "recall": 0.5672,
+      "f1": 0.4935,
+      "accuracy": 0.8231,
+      "tp": 38,
+      "fp": 49,
+      "fn": 29,
+      "tn": 325
+    },
+    "payment_receipt": {
+      "rows": 600,
+      "precision": 0.4151,
+      "recall": 0.5432,
+      "f1": 0.4706,
+      "accuracy": 0.835,
+      "tp": 44,
+      "fp": 62,
+      "fn": 37,
+      "tn": 457
+    }
+  },
+  "validation_totals": {
+    "tp": 123,
+    "fp": 192,
+    "fn": 127,
+    "tn": 1314
+  },
+  "test_metrics_by_document_type": {
+    "sales_invoice": {
+      "rows": 1026,
+      "precision": 0.7034,
+      "recall": 0.4029,
+      "f1": 0.5123,
+      "accuracy": 0.692,
+      "tp": 166,
+      "fp": 70,
+      "fn": 246,
+      "tn": 544
+    },
+    "supplier_invoice": {
+      "rows": 646,
+      "precision": 0.7976,
+      "recall": 0.4963,
+      "f1": 0.6119,
+      "accuracy": 0.7368,
+      "tp": 134,
+      "fp": 34,
+      "fn": 136,
+      "tn": 342
+    },
+    "payment_receipt": {
+      "rows": 847,
+      "precision": 0.6753,
+      "recall": 0.4771,
+      "f1": 0.5591,
+      "accuracy": 0.7096,
+      "tp": 156,
+      "fp": 75,
+      "fn": 171,
+      "tn": 445
+    }
+  },
+  "test_totals": {
+    "tp": 456,
+    "fp": 179,
+    "fn": 553,
+    "tn": 1331
+  }
+}

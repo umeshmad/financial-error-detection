@@ -1,0 +1,15 @@
+{
+  "document_type": "payment_receipt",
+  "lof_params": {
+    "n_neighbors": 5,
+    "leaf_size": 15,
+    "metric": "minkowski",
+    "p": 1
+  },
+  "threshold": 1.4623380900706713,
+  "threshold_source": "normal validation rows for this document type",
+  "validation_rows": 497,
+  "validation_false_positives": 20,
+  "max_validation_false_positives": 20,
+  "train_rows": 2301
+}

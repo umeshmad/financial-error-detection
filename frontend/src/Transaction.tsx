@@ -1,5 +1,23 @@
+import { useEffect, useState } from 'react'
 import { AlertTriangle, Bell, ChevronDown, FileCheck2, HelpCircle, LayoutDashboard, LayoutGrid, LogOut, Receipt, Search, Settings, UploadCloud } from 'lucide-react'
+import { api } from './api'
+
+type TransactionSummary = {
+  total: number
+  valid: { count: number; pct: number }
+  review: { count: number; pct: number }
+  calc_error: { count: number; pct: number }
+}
+
 export default function FinsightAiTransactionsFinancialValidationExecutivePrecision() {
+  const [summary, setSummary] = useState<TransactionSummary | null>(null)
+
+  useEffect(() => {
+    api<TransactionSummary>('/api/transactions/summary')
+      .then(setSummary)
+      .catch((reason) => console.error(reason))
+  }, [])
+
   return (
     <div className="theme-dashboard bg-canvas-bg font-sans text-text-main antialiased selection:bg-accent-cobalt selection:text-white">
       {/* SIDEBAR NAVIGATION (#172033) */}
@@ -213,7 +231,7 @@ export default function FinsightAiTransactionsFinancialValidationExecutivePrecis
                     </div>
                     <div className="flex items-baseline gap-2">
                       <span className="text-[28px] font-bold text-text-main font-display tabular-nums">
-                        12,486
+                        {summary?.total.toLocaleString() ?? '...'}
                       </span>
                       <span className="text-xs text-text-muted font-normal">
                         indexed
@@ -231,11 +249,11 @@ export default function FinsightAiTransactionsFinancialValidationExecutivePrecis
                     </div>
                     <div className="flex items-baseline gap-2">
                       <span className="text-[28px] font-bold text-sem-success font-display tabular-nums">
-                        11,900
+                        {summary?.valid.count.toLocaleString() ?? '...'}
                       </span>
                       <span className="text-[11px] font-mono font-semibold text-slate-800 bg-white border border-slate-200 px-2.5 py-0.5 rounded-full shadow-2xs inline-flex items-center gap-1.5 tabular-nums whitespace-nowrap shrink-0">
                         <span className="w-1.5 h-1.5 rounded-full bg-sem-success shrink-0"></span>
-                        95.3%
+                        {summary?.valid.pct ?? 0}%
                       </span>
                     </div>
                   </div>
@@ -250,11 +268,11 @@ export default function FinsightAiTransactionsFinancialValidationExecutivePrecis
                     </div>
                     <div className="flex items-baseline gap-2">
                       <span className="text-[28px] font-bold text-text-main font-display tabular-nums">
-                        372
+                        {summary?.review.count.toLocaleString() ?? '...'}
                       </span>
                       <span className="text-[11px] font-mono font-semibold text-slate-800 bg-white border border-slate-200 px-2.5 py-0.5 rounded-full shadow-2xs inline-flex items-center gap-1.5 tabular-nums whitespace-nowrap shrink-0">
                         <span className="w-1.5 h-1.5 rounded-full bg-sem-warning shrink-0"></span>
-                        3.0%
+                        {summary?.review.pct ?? 0}%
                       </span>
                     </div>
                   </div>
@@ -269,11 +287,11 @@ export default function FinsightAiTransactionsFinancialValidationExecutivePrecis
                     </div>
                     <div className="flex items-baseline gap-2">
                       <span className="text-[28px] font-bold text-sem-critical font-display tabular-nums">
-                        214
+                        {summary?.calc_error.count.toLocaleString() ?? '...'}
                       </span>
                       <span className="text-[11px] font-mono font-semibold text-slate-800 bg-white border border-slate-200 px-2.5 py-0.5 rounded-full shadow-2xs inline-flex items-center gap-1.5 tabular-nums whitespace-nowrap shrink-0">
                         <span className="w-1.5 h-1.5 rounded-full bg-sem-critical shrink-0"></span>
-                        1.7%
+                        {summary?.calc_error.pct ?? 0}%
                       </span>
                     </div>
                   </div>

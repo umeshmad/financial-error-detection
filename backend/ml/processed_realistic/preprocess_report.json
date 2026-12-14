@@ -1,0 +1,27 @@
+{
+  "source_rows": 29541,
+  "source_rows_used": 29541,
+  "rows_left_out_by_error_type": 0,
+  "records_after_aggregation": 11259,
+  "records_by_document_type": {
+    "sales_invoice": 4602,
+    "supplier_invoice": 2835,
+    "payment_receipt": 3822
+  },
+  "rows_by_split": {
+    "train": 7032,
+    "validation": 2111,
+    "test": 2116
+  },
+  "errors_by_split": {
+    "train": 0,
+    "validation": 605,
+    "test": 606
+  },
+  "groups_by_split": {
+    "train": 7032,
+    "validation": 2111,
+    "test": 2116
+  },
+  "n_features": 32
+}

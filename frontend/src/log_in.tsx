@@ -1,12 +1,16 @@
 import { useState, type FormEvent, type MouseEvent } from 'react'
 import { AtSign, Eye, EyeOff, Layers3, LoaderCircle, Lock } from 'lucide-react'
+import { api, setToken } from './api'
 
 type StatusKind = 'error' | 'success' | 'info'
 
 export default function FinsightAiLuxuryAuthenticationExperience() {
-  const [email, setEmail] = useState('alex.morgan@apexfinancial.com')
-  const [password, setPassword] = useState('••••••••••••')
+  const [fullName, setFullName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [isRegistering, setIsRegistering] = useState(false)
   const [passwordVisible, setPasswordVisible] = useState(false)
+  const [fullNameError, setFullNameError] = useState('')
   const [emailError, setEmailError] = useState('')
   const [passwordError, setPasswordError] = useState(false)
   const [status, setStatus] = useState<{ message: string; kind: StatusKind } | null>(null)
@@ -29,13 +33,20 @@ export default function FinsightAiLuxuryAuthenticationExperience() {
     return true
   }
 
+  function validateFullName(value: string) {
+    const length = value.trim().length
+    const valid = length >= 2 && length <= 120
+    setFullNameError(valid ? '' : 'Name must be between 2 and 120 characters')
+    return valid
+  }
+
   function validatePassword(value: string) {
-    const invalid = !value.trim()
+    const invalid = value.length < 8
     setPasswordError(invalid)
     return !invalid
   }
 
-  function submitCredentials(emailValue: string, passwordValue: string) {
+  async function submitCredentials(emailValue: string, passwordValue: string) {
     setStatus(null)
     const validEmail = validateEmail(emailValue)
     const validPassword = validatePassword(passwordValue)
@@ -45,10 +56,56 @@ export default function FinsightAiLuxuryAuthenticationExperience() {
     }
 
     setLoading(true)
-    window.setTimeout(() => {
+    try {
+      const data = await api<{ access_token: string }>('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email: emailValue.trim(), password: passwordValue }),
+      })
+      setToken(data.access_token)
+      window.location.href = '/finsight_ai_executive_dashboard_final_design_system'
+    } catch (error) {
+      showStatus(error instanceof Error ? error.message : 'Login failed', 'error')
+    } finally {
       setLoading(false)
-      showStatus('Session credential confirmed. Establishing encrypted channel to Apex Financial Workspace...', 'success')
-    }, 1200)
+    }
+  }
+
+  async function submitRegistration(fullNameValue: string, emailValue: string, passwordValue: string) {
+    setStatus(null)
+    const validFullName = validateFullName(fullNameValue)
+    const validEmail = validateEmail(emailValue)
+    const validPassword = validatePassword(passwordValue)
+    if (!validFullName || !validEmail || !validPassword) {
+      showStatus('Please correct the highlighted fields before creating your account.', 'error')
+      return
+    }
+
+    setLoading(true)
+    try {
+      const user = await api<{ role: string }>('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          full_name: fullNameValue.trim(),
+          email: emailValue.trim(),
+          password: passwordValue,
+        }),
+      })
+      setPassword('')
+      setIsRegistering(false)
+      showStatus(`Account created as ${user.role}. You can now sign in.`, 'success')
+    } catch (error) {
+      showStatus(error instanceof Error ? error.message : 'Account registration failed', 'error')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function toggleRegistration() {
+    setIsRegistering((registering) => !registering)
+    setStatus(null)
+    setFullNameError('')
+    setEmailError('')
+    setPasswordError(false)
   }
 
   function simulateState(state: string) {
@@ -95,7 +152,6 @@ export default function FinsightAiLuxuryAuthenticationExperience() {
     if (action === 'togglePasswordVisibility()') {
       const visible = !passwordVisible
       setPasswordVisible(visible)
-      if (visible && password === '••••••••••••') setPassword('ApexCapital#2026')
       return
     }
     if (action === 'triggerForgotPassword()') {
@@ -275,7 +331,38 @@ export default function FinsightAiLuxuryAuthenticationExperience() {
               </div>
             )}
             {/* Interactive Form */}
-            <form className="space-y-4" id="authForm" noValidate onSubmit={(event: FormEvent<HTMLFormElement>) => { event.preventDefault(); submitCredentials(email, password) }}>
+            <form className="space-y-4" id="authForm" noValidate onSubmit={(event: FormEvent<HTMLFormElement>) => {
+              event.preventDefault()
+              if (isRegistering) {
+                void submitRegistration(fullName, email, password)
+              } else {
+                void submitCredentials(email, password)
+              }
+            }}>
+              {isRegistering && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider" htmlFor="fullName">
+                      Full name
+                    </label>
+                    {fullNameError && <span className="text-[11px] text-red-600 font-medium">{fullNameError}</span>}
+                  </div>
+                  <input
+                    autoComplete="name"
+                    className="w-full px-3.5 py-2.5 text-sm text-slate-900 bg-white border-[1.5px] border-slate-200 rounded-lg placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition duration-150 shadow-2xs"
+                    id="fullName"
+                    maxLength={120}
+                    name="fullName"
+                    onChange={(event) => {
+                      setFullName(event.target.value)
+                      if (event.target.value.trim()) validateFullName(event.target.value)
+                    }}
+                    placeholder="Your full name"
+                    type="text"
+                    value={fullName}
+                  />
+                </div>
+              )}
               {/* Field: Work Email */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
@@ -301,10 +388,10 @@ export default function FinsightAiLuxuryAuthenticationExperience() {
                 Password
               
                   </label>
-                  {passwordError && <span className="text-[11px] text-red-600 font-medium">Password is required</span>}
+                  {passwordError && <span className="text-[11px] text-red-600 font-medium">Password must be at least 8 characters</span>}
                 </div>
                 <div className="relative">
-                  <input autoComplete="current-password" className={`w-full pl-3.5 pr-11 py-2.5 text-sm text-slate-900 bg-white border-[1.5px] border-slate-200 rounded-lg placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition duration-150 shadow-2xs ${passwordVisible ? '' : 'tracking-widest'}`} id="password" name="password" onChange={(event) => { setPassword(event.target.value); validatePassword(event.target.value) }} placeholder="Enter password" type={passwordVisible ? 'text' : 'password'} value={password} />
+                  <input autoComplete={isRegistering ? 'new-password' : 'current-password'} className={`w-full pl-3.5 pr-11 py-2.5 text-sm text-slate-900 bg-white border-[1.5px] border-slate-200 rounded-lg placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition duration-150 shadow-2xs ${passwordVisible ? '' : 'tracking-widest'}`} id="password" name="password" onChange={(event) => { setPassword(event.target.value); validatePassword(event.target.value) }} placeholder={isRegistering ? 'Create a password (8+ characters)' : 'Enter password'} type={passwordVisible ? 'text' : 'password'} value={password} />
                   <button aria-label="Toggle password visibility" className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-700 transition-colors focus:outline-none" id="togglePasswordBtn" data-click-action="togglePasswordVisibility()" type="button">
                     <Eye className={`w-4 h-4 ${passwordVisible ? 'hidden' : ''}`} id="eyeOpen" strokeWidth={1.6} />
                     <EyeOff className={`w-4 h-4 ${passwordVisible ? '' : 'hidden'}`} id="eyeClosed" strokeWidth={1.6} />
@@ -332,7 +419,9 @@ export default function FinsightAiLuxuryAuthenticationExperience() {
                 <button className="w-full py-3.5 px-6 rounded-full bg-slate-900 hover:bg-blue-700 active:bg-blue-800 text-white font-medium text-sm flex items-center justify-center gap-2 transition duration-200 shadow-sm active:translate-y-px disabled:opacity-60 disabled:cursor-not-allowed group" id="submitBtn" disabled={loading} type="submit">
                   <Lock className="w-4 h-4 text-slate-300 group-hover:text-white transition-colors" strokeWidth={1.8} />
                   <span id="btnText">
-                    {loading ? 'Authenticating Security Session...' : 'Sign in to FinSight AI'}
+                    {loading
+                      ? isRegistering ? 'Creating account...' : 'Authenticating Security Session...'
+                      : isRegistering ? 'Create account' : 'Sign in to FinSight AI'}
                   </span>
                   <LoaderCircle className={`w-4 h-4 text-white animate-[spin_0.75s_linear_infinite] ${loading ? '' : 'hidden'}`} id="btnSpinner" strokeWidth={3} />
                 </button>
@@ -340,14 +429,18 @@ export default function FinsightAiLuxuryAuthenticationExperience() {
               {/* Account Creation / Onboarding Link */}
               <div className="pt-3 text-center">
                 <p className="text-xs text-slate-500 font-normal">
-                  
-              Don't have an institutional account? 
-              
-                  {' '}<a className="text-slate-900 hover:text-blue-700 font-semibold underline underline-offset-4 transition-colors" href="#" data-click-action="showStatus('Institutional enrollment request initiated. An enterprise partner representative will verify your sovereign credentials within 2 business hours.', 'success'); return false;">
-                    
-                Request Access / Create Account
-              
-                  </a>
+                  {isRegistering ? 'Already have an account?' : 'Need an account?'}{' '}
+                  <button
+                    className="text-slate-900 hover:text-blue-700 font-semibold underline underline-offset-4 transition-colors"
+                    disabled={loading}
+                    onClick={toggleRegistration}
+                    type="button"
+                  >
+                    {isRegistering ? 'Sign in' : 'Create an account'}
+                  </button>
+                </p>
+                <p className="mt-2 text-[11px] text-slate-500">
+                  The first account becomes admin. Passwords must be at least 8 characters.
                 </p>
               </div>
               {/* Prototype State Simulation Strip */}

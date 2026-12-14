@@ -41,7 +41,7 @@ class Transaction(Base):
     flagged: Mapped[bool] = mapped_column(Boolean, default=False)
     approved: Mapped[bool] = mapped_column(Boolean, default=False)
     ae_score: Mapped[Optional[float]] = mapped_column(Float)  
-    if_score: Mapped[Optional[float]] = mapped_column(Float)  
+    lof_score: Mapped[Optional[float]] = mapped_column(Float)
     anomaly: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 

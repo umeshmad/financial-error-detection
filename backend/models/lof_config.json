@@ -1,0 +1,41 @@
+{
+  "lof_params": {
+    "n_neighbors": 5,
+    "leaf_size": 15,
+    "metric": "minkowski",
+    "p": 1
+  },
+  "lof_threshold": 1.6142368110200667,
+  "autoencoder_threshold": 0.0021237474866211414,
+  "thresholds_source": "backend\\ml\\processed\\optimized_thresholds.json",
+  "max_fp": 100,
+  "tuning_fp_limit": 50,
+  "validation_fp": {
+    "autoencoder_fp": 24,
+    "lof_fp": 35,
+    "combined_or_fp": 48
+  },
+  "tuning_half_metrics": {
+    "tp": 1747,
+    "fp": 50,
+    "fn": 74,
+    "tn": 2166,
+    "precision": 0.9722,
+    "recall": 0.9594,
+    "f1": 0.9657
+  },
+  "final_half_metrics": {
+    "tp": 1833,
+    "fp": 50,
+    "fn": 74,
+    "tn": 2159,
+    "precision": 0.9734,
+    "recall": 0.9612,
+    "f1": 0.9673
+  },
+  "threshold_split_seed": 42,
+  "train_rows": 11683,
+  "validation_rows": 2485,
+  "test_rows": 8153,
+  "evaluated_rows": 4116
+}

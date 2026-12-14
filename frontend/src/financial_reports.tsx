@@ -1,7 +1,26 @@
 import { useEffect } from 'react'
 import { AlertTriangle, FileCheck2, LayoutDashboard, LayoutGrid, LogOut, Receipt, Settings, UploadCloud } from 'lucide-react'
+import { useState } from 'react'
+import { api, downloadApi } from './api'
 
 export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
+
+  const [reportRows, setReportRows] = useState<Array<{
+    txn_id: string
+    date: string | null
+    party: string | null
+    reference: string | null
+    doc_type: string
+    recorded_sum: number | null
+    status: string
+  }>>([])
+  const hasReports = false
+
+  useEffect(() => {
+    api<{ items: typeof reportRows }>('/api/transactions?page=1&page_size=25')
+      .then((res) => setReportRows(res.items))
+      .catch((error) => console.error(error))
+  }, [])
   useEffect(() => {
     const timers: number[] = []
     const buttons = Array.from(document.querySelectorAll('button'))
@@ -81,19 +100,17 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
               Organization
             </span>
             <span className="text-[13px] text-slate-200 font-medium truncate block">
-              Apex Financial Group
+              —
             </span>
           </div>
           <div className="flex items-center gap-2.5 mb-3 p-2 rounded-md bg-[#1E293F] border border-white/5">
-            <div className="w-7 h-7 rounded-full bg-accent-cobalt flex items-center justify-center shrink-0 text-white font-semibold text-[11px]">
-              AM
-            </div>
+            <div className="w-7 h-7 rounded-full bg-accent-cobalt flex items-center justify-center shrink-0 text-white font-semibold text-[11px]">—</div>
             <div className="min-w-0 flex-1">
               <span className="text-xs font-medium text-white block truncate leading-tight">
-                Alex Morgan
+                —
               </span>
               <span className="text-[10px] text-slate-400 block truncate">
-                Finance Administrator
+                —
               </span>
             </div>
           </div>
@@ -174,7 +191,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                   </h1>
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono font-semibold bg-white border border-slate-200 text-slate-800 shadow-2xs whitespace-nowrap shrink-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-sem-success shrink-0"></span>
-                    Live Ledger Sync
+                    {hasReports ? 'Live Ledger Sync' : 'No data yet'}
                   </span>
                 </div>
                 <p className="text-[13px] text-slate-500 mt-1">
@@ -182,7 +199,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                 </p>
               </div>
               <div className="flex items-center gap-2.5 self-start md:self-auto">
-                <button className="h-9 px-3.5 bg-white border border-slate-200 hover:bg-slate-50 text-navy-primary rounded-full text-[13px] font-semibold flex items-center gap-1.5 transition-colors shadow-sm whitespace-nowrap" type="button">
+                <button onClick={() => void downloadApi('/api/reports/export', 'transaction_register.csv').catch(console.error)} className="h-9 px-3.5 bg-white border border-slate-200 hover:bg-slate-50 text-navy-primary rounded-full text-[13px] font-semibold flex items-center gap-1.5 transition-colors shadow-sm whitespace-nowrap" type="button">
                   <span className="material-symbols-outlined text-[17px] text-slate-500">
                     download
                   </span>
@@ -190,7 +207,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                     Export Register
                   </span>
                 </button>
-                <button className="h-9 px-4 bg-accent-cobalt hover:bg-[#284799] active:bg-[#1F3777] text-white rounded-full text-[13px] font-semibold flex items-center gap-1.5 shadow-sm transition-colors whitespace-nowrap" type="button">
+                <button onClick={() => void downloadApi('/api/reports/generate', 'financial_report.csv').catch(console.error)} className="h-9 px-4 bg-accent-cobalt hover:bg-[#284799] active:bg-[#1F3777] text-white rounded-full text-[13px] font-semibold flex items-center gap-1.5 shadow-sm transition-colors whitespace-nowrap" type="button">
                   <span className="material-symbols-outlined text-lg">
                     add
                   </span>
@@ -213,9 +230,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                   </span>
                 </div>
                 <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-[26px] font-bold text-navy-primary tabular-nums font-mono">
-                    86
-                  </span>
+                  <span className="text-[26px] font-bold text-navy-primary tabular-nums font-mono">{hasReports ? 86 : 0}</span>
                   <span className="text-[11px] text-slate-500 font-medium">
                     registered
                   </span>
@@ -238,15 +253,13 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                   </span>
                 </div>
                 <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-[26px] font-bold text-navy-primary tabular-nums font-mono">
-                    7
-                  </span>
+                  <span className="text-[26px] font-bold text-navy-primary tabular-nums font-mono">0</span>
                   <span className="text-[11px] text-slate-500 font-medium">
                     Awaiting Approval
                   </span>
                 </div>
                 <div className="text-[11px] text-slate-600 font-mono">
-                  LKR 4.28M pending review
+                  {hasReports ? 'LKR 4.28M pending review' : 'No data yet'}
                 </div>
               </div>
               {/* Card 3 */}
@@ -262,9 +275,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                   </span>
                 </div>
                 <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-[26px] font-bold text-navy-primary tabular-nums font-mono">
-                    12
-                  </span>
+                  <span className="text-[26px] font-bold text-navy-primary tabular-nums font-mono">0</span>
                   <span className="text-[11px] text-slate-500 font-medium">
                     Under Review
                   </span>
@@ -288,15 +299,13 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                   </span>
                 </div>
                 <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-[26px] font-bold text-navy-primary tabular-nums font-mono">
-                    67
-                  </span>
+                  <span className="text-[26px] font-bold text-navy-primary tabular-nums font-mono">0</span>
                   <span className="text-[11px] text-slate-500 font-medium">
                     Approved
                   </span>
                 </div>
                 <div className="text-[11px] text-slate-500 font-mono">
-                  Immutable ledger record
+                  {hasReports ? 'Immutable ledger record' : 'No data yet'}
                 </div>
               </div>
               {/* Card 5 */}
@@ -310,16 +319,14 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                   </span>
                 </div>
                 <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-[26px] font-bold text-navy-primary tabular-nums font-mono">
-                    4
-                  </span>
+                  <span className="text-[26px] font-bold text-navy-primary tabular-nums font-mono">0</span>
                   <span className="text-[11px] text-slate-500 font-medium">
                     Generated
                   </span>
                 </div>
                 <div className="text-[11px] text-slate-500 font-mono flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-sem-success shrink-0"></span>
-                  Nominal status
+                  {hasReports ? 'Nominal status' : 'No data yet'}
                 </div>
               </div>
             </div>
@@ -333,13 +340,13 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                     <span className="material-symbols-outlined absolute left-3 text-slate-400 text-lg">
                       search
                     </span>
-                    <input className="w-full h-9 pl-9 pr-3 bg-white rounded-md border border-slate-200 text-navy-primary placeholder:text-slate-400 text-xs focus:outline-none focus:border-accent-cobalt focus:ring-1 focus:ring-accent-cobalt transition-all" placeholder="Search report ID, name, or GL account..." type="text" defaultValue="RPT-2026-00086" />
+                    <input className="w-full h-9 pl-9 pr-3 bg-white rounded-md border border-slate-200 text-navy-primary placeholder:text-slate-400 text-xs focus:outline-none focus:border-accent-cobalt focus:ring-1 focus:ring-accent-cobalt transition-all" placeholder="Search report ID, name, or GL account..." type="text"  />
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     <div className="relative">
-                      <select defaultValue="November 2026" className="w-full h-8 pl-2 pr-6 bg-surface border border-slate-200 rounded-md text-navy-primary font-medium text-[11px] appearance-none focus:outline-none focus:border-accent-cobalt cursor-pointer hover:bg-white transition-colors">
+                      <select defaultValue="Last 30 days" className="w-full h-8 pl-2 pr-6 bg-surface border border-slate-200 rounded-md text-navy-primary font-medium text-[11px] appearance-none focus:outline-none focus:border-accent-cobalt cursor-pointer hover:bg-white transition-colors">
                         <option>
-                          November 2026
+                          Last 30 days
                         </option>
                         <option>
                           October 2026
@@ -423,7 +430,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                         Categorized Report Index
                       </span>
                       <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-700">
-                        5 of 86
+                        {reportRows.length} of {reportRows.length}
                       </span>
                     </div>
                     <span className="text-[10px] font-mono text-slate-400">
@@ -432,280 +439,14 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                   </div>
                   <div className="divide-y divide-slate-200">
                     {/* ROW 1 (ACTIVE SELECTED) */}
-                    <div className="p-3.5 bg-slate-50/90 border-l-3 border-l-navy-primary transition-all cursor-pointer relative group">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 mb-1">
-                            <span className="text-[13px] font-bold text-navy-primary tracking-tight truncate font-mono">
-                              RPT-2026-00086
-                            </span>
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-medium bg-white border border-slate-200 text-slate-700 inline-flex items-center gap-1.5 shadow-2xs shrink-0 whitespace-nowrap">
-                              <span className="w-1.5 h-1.5 rounded-full bg-sem-warning shrink-0"></span>
-                              Awaiting Sign-off
-        
-                            </span>
-                          </div>
-                          <div className="text-xs font-semibold text-navy-primary mb-1">
-                            November Financial Summary
-                          </div>
-                          <div className="flex items-center gap-2 text-[11px] text-slate-500 font-mono">
-                            <span>
-                              Nov 2026
-                            </span>
-                            <span>
-                              •
-                            </span>
-                            <span className="px-1.5 py-0.2 rounded bg-white text-slate-700 font-medium border border-slate-200">
-                              125 Trx
-                            </span>
-                            <span>
-                              •
-                            </span>
-                            <span>
-                              11 Nov 2026
-                            </span>
-                          </div>
-                        </div>
-                        <div className="flex flex-col items-end gap-2">
-                          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-navy-primary text-white">
-                            ACTIVE
-                          </span>
-                          <div className="flex items-center gap-1">
-                            <button className="p-1 rounded bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition-colors" title="Inspect" type="button">
-                              <span className="material-symbols-outlined text-base">
-                                visibility
-                              </span>
-                            </button>
-                            <button className="p-1 rounded bg-white text-slate-500 hover:text-slate-800 border border-slate-200 transition-colors" title="Download Document" type="button">
-                              <span className="material-symbols-outlined text-base">
-                                download
-                              </span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                    {/* ROW 2 */}
-                    <div className="p-3.5 hover:bg-surface transition-all cursor-pointer relative group">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 mb-1">
-                            <span className="text-[13px] font-semibold text-navy-primary truncate font-mono">
-                              RPT-2026-00085
-                            </span>
-                            <span className="px-2 py-0.2 rounded text-[10px] font-mono text-slate-600 bg-slate-100 border border-slate-200 inline-flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span>
-                              Approved
-        
-                            </span>
-                          </div>
-                          <div className="text-xs font-medium text-slate-800 mb-1">
-                            October Financial Summary
-                          </div>
-                          <div className="flex items-center gap-2 text-[11px] text-slate-500 font-mono">
-                            <span>
-                              Oct 2026
-                            </span>
-                            <span>
-                              •
-                            </span>
-                            <span className="px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 border border-slate-200">
-                              340 Trx
-                            </span>
-                            <span>
-                              •
-                            </span>
-                            <span>
-                              05 Nov 2026
-                            </span>
-                          </div>
-                        </div>
-                        <div className="flex flex-col items-end gap-2">
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-500 bg-slate-100 border border-slate-200">
-                            VERIFIED
-                          </span>
-                          <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity">
-                            <button className="p-1 rounded hover:bg-slate-200 text-slate-600" title="Inspect" type="button">
-                              <span className="material-symbols-outlined text-base">
-                                visibility
-                              </span>
-                            </button>
-                            <button className="p-1 rounded hover:bg-slate-200 text-slate-600" title="Download" type="button">
-                              <span className="material-symbols-outlined text-base">
-                                download
-                              </span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                    {/* ROW 3 */}
-                    <div className="p-3.5 hover:bg-surface transition-all cursor-pointer relative group">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 mb-1">
-                            <span className="text-[13px] font-semibold text-navy-primary truncate font-mono">
-                              RPT-2026-00084
-                            </span>
-                            <span className="px-2 py-0.2 rounded text-[10px] font-mono text-slate-600 bg-slate-100 border border-slate-200 inline-flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span>
-                              Approved
-        
-                            </span>
-                          </div>
-                          <div className="text-xs font-medium text-slate-800 mb-1">
-                            Supplier Transaction Report
-                          </div>
-                          <div className="flex items-center gap-2 text-[11px] text-slate-500 font-mono">
-                            <span>
-                              Oct 2026
-                            </span>
-                            <span>
-                              •
-                            </span>
-                            <span className="px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 border border-slate-200">
-                              86 Trx
-                            </span>
-                            <span>
-                              •
-                            </span>
-                            <span>
-                              03 Nov 2026
-                            </span>
-                          </div>
-                        </div>
-                        <div className="flex flex-col items-end gap-2">
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-500 bg-slate-100 border border-slate-200">
-                            VERIFIED
-                          </span>
-                          <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity">
-                            <button className="p-1 rounded hover:bg-slate-200 text-slate-600" title="Inspect" type="button">
-                              <span className="material-symbols-outlined text-base">
-                                visibility
-                              </span>
-                            </button>
-                            <button className="p-1 rounded hover:bg-slate-200 text-slate-600" title="Download" type="button">
-                              <span className="material-symbols-outlined text-base">
-                                download
-                              </span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                    {/* ROW 4 */}
-                    <div className="p-3.5 hover:bg-surface transition-all cursor-pointer relative group">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 mb-1">
-                            <span className="text-[13px] font-semibold text-navy-primary truncate font-mono">
-                              RPT-2026-00083
-                            </span>
-                            <span className="px-2 py-0.2 rounded text-[10px] font-mono text-slate-700 bg-slate-100 border border-slate-200 inline-flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span>
-                              In Review
-        
-                            </span>
-                          </div>
-                          <div className="text-xs font-medium text-slate-800 mb-1">
-                            Purchase Analysis Report
-                          </div>
-                          <div className="flex items-center gap-2 text-[11px] text-slate-500 font-mono">
-                            <span>
-                              Oct 2026
-                            </span>
-                            <span>
-                              •
-                            </span>
-                            <span className="px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 border border-slate-200">
-                              214 Trx
-                            </span>
-                            <span>
-                              •
-                            </span>
-                            <span>
-                              01 Nov 2026
-                            </span>
-                          </div>
-                        </div>
-                        <div className="flex flex-col items-end gap-2">
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-500 bg-slate-100 border border-slate-200">
-                            AUDIT PENDING
-                          </span>
-                          <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity">
-                            <button className="p-1 rounded hover:bg-slate-200 text-slate-600" title="Inspect" type="button">
-                              <span className="material-symbols-outlined text-base">
-                                visibility
-                              </span>
-                            </button>
-                            <button className="p-1 rounded hover:bg-slate-200 text-slate-600" title="Download" type="button">
-                              <span className="material-symbols-outlined text-base">
-                                download
-                              </span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                    {/* ROW 5 */}
-                    <div className="p-3.5 hover:bg-surface transition-all cursor-pointer relative group">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 mb-1">
-                            <span className="text-[13px] font-semibold text-navy-primary truncate font-mono">
-                              RPT-2026-00082
-                            </span>
-                            <span className="px-2 py-0.2 rounded text-[10px] font-mono text-slate-600 bg-slate-100 border border-slate-200 inline-flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span>
-                              Approved
-        
-                            </span>
-                          </div>
-                          <div className="text-xs font-medium text-slate-800 mb-1">
-                            Sales Transaction Report
-                          </div>
-                          <div className="flex items-center gap-2 text-[11px] text-slate-500 font-mono">
-                            <span>
-                              Sep 2026
-                            </span>
-                            <span>
-                              •
-                            </span>
-                            <span className="px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 border border-slate-200">
-                              178 Trx
-                            </span>
-                            <span>
-                              •
-                            </span>
-                            <span>
-                              30 Oct 2026
-                            </span>
-                          </div>
-                        </div>
-                        <div className="flex flex-col items-end gap-2">
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-500 bg-slate-100 border border-slate-200">
-                            VERIFIED
-                          </span>
-                          <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity">
-                            <button className="p-1 rounded hover:bg-slate-200 text-slate-600" title="Inspect" type="button">
-                              <span className="material-symbols-outlined text-base">
-                                visibility
-                              </span>
-                            </button>
-                            <button className="p-1 rounded hover:bg-slate-200 text-slate-600" title="Download" type="button">
-                              <span className="material-symbols-outlined text-base">
-                                download
-                              </span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
+                    <div className="py-12 px-4 text-center flex flex-col items-center justify-center gap-1.5">
+                      <FileCheck2 className="w-5 h-5 text-slate-400" strokeWidth={1.75} />
+                      <p className="text-xs text-text-muted">No reports yet. Reports are generated once transactions have been reconciled.</p>
                     </div>
                   </div>
-                  {/* Pagination Bar */}
                   <div className="px-4 py-2.5 bg-surface border-t border-slate-200 flex items-center justify-between text-[11px]">
                     <span className="text-slate-500 font-mono">
-                      Showing 1–5 of 86
+                      Showing 1–{reportRows.length} of {reportRows.length}
                     </span>
                     <div className="flex items-center gap-1">
                       <button className="w-6 h-6 rounded border border-slate-200 bg-white text-slate-500 flex items-center justify-center hover:bg-slate-100" type="button">
@@ -743,7 +484,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                       lock
                     </span>
                     <span className="font-mono truncate">
-                      SHA-256 Ledger: 9b2d8e41a87c12f0088924bce3
+                      No ledger hash yet
                     </span>
                   </div>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white text-slate-800 border border-slate-200 text-[10px] font-semibold font-mono shadow-2xs shrink-0 whitespace-nowrap">
@@ -763,7 +504,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                           Report Inspection Dossier
                         </h2>
                         <span className="font-mono text-xs font-bold text-accent-cobalt bg-accent-cobalt/10 border border-accent-cobalt/20 px-2 py-0.5 rounded">
-                          RPT-2026-00086
+                          —
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 mt-0.5">
@@ -837,7 +578,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                             Report Period
                           </div>
                           <div className="text-[13px] font-bold text-navy-primary">
-                            November 2026
+                            Last 30 days
                           </div>
                           <div className="text-[11px] text-slate-500">
                             Monthly Consolidated
@@ -901,7 +642,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                               Total Recorded (OCR)
                             </span>
                             <span className="text-base font-bold text-navy-primary font-mono block">
-                              LKR 14,820,500.00
+                              —
                             </span>
                             <span className="text-[10px] text-slate-400 font-mono">
                               Pre-correction baseline
@@ -912,7 +653,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                               Audited Corrected Amount
                             </span>
                             <span className="text-base font-bold text-navy-primary font-mono block">
-                              LKR 14,215,500.00
+                              —
                             </span>
                             <span className="text-[10px] text-slate-500 font-mono">
                               Algorithmic verification
@@ -924,7 +665,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                             </span>
                             <div className="flex items-baseline gap-1.5">
                               <span className="text-base font-bold text-slate-900 font-mono block">
-                                -LKR 605,000.00
+                                —
                               </span>
                               <span className="text-[11px] text-slate-600 font-mono font-medium">
                                 (-4.08%)
@@ -993,108 +734,31 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                               </th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-200">
-                            {/* Record 1 */}
-                            <tr className="hover:bg-slate-50/80 transition-colors">
-                              <td className="py-3 px-3 align-top">
-                                <span className="font-mono font-bold text-navy-primary block text-[11px]">
-                                  #TXN-2026-08421
-                                </span>
-                                <span className="font-medium text-navy-primary text-xs">
-                                  Alpha Traders Ltd
-                                </span>
-                                <span className="text-[10px] text-slate-400 block font-mono">
-                                  PO #489201 • Raw PDF Ingestion
-                                </span>
-                              </td>
-                              <td className="py-3 px-3 text-right font-mono text-slate-400 line-through align-top">
-                                
-    LKR 60,000.00
-  
-                              </td>
-                              <td className="py-3 px-3 text-right font-mono font-semibold text-navy-primary align-top">
-                                
-    LKR 55,000.00
-  
-                              </td>
-                              <td className="py-3 px-3 text-right font-mono font-semibold text-slate-800 align-top">
-                                
-    -LKR 5,000.00
-  
-                              </td>
-                              <td className="py-3 px-3 align-top">
-                                <p className="text-navy-primary font-medium leading-tight text-[11px]">
-                                  Header arithmetic overstatement corrected to match itemized line sum.
-                                </p>
-                                <div className="flex items-center gap-2 mt-1.5 text-[10px] text-slate-500 font-mono">
-                                  <span>
-                                    10 Nov 2026
-                                  </span>
-                                  <span>
-                                    •
-                                  </span>
-                                  <span className="inline-flex items-center gap-1 text-slate-700 font-medium">
-                                    <span className="w-3.5 h-3.5 rounded bg-slate-200 text-slate-700 text-[9px] flex items-center justify-center font-bold">
-                                      AM
-                                    </span>
-                                    
-        A. Morgan (Controller)
-      
-                                  </span>
-                                </div>
+                        <tbody className="divide-y divide-border-hairline text-[13px] text-text-main">
+                          {reportRows.length === 0 ? (
+                            <tr>
+                              <td colSpan={7} className="px-4 py-8 text-center text-text-muted">
+                                No transactions available for report preview.
                               </td>
                             </tr>
-                            {/* Record 2 */}
-                            <tr className="hover:bg-slate-50/80 transition-colors">
-                              <td className="py-3 px-3 align-top">
-                                <span className="font-mono font-bold text-navy-primary block text-[11px]">
-                                  #TXN-2026-08399
-                                </span>
-                                <span className="font-medium text-navy-primary text-xs">
-                                  Gamma Distributors
-                                </span>
-                                <span className="text-[10px] text-slate-400 block font-mono">
-                                  INV #GM-9021 • Duplicate scan
-                                </span>
-                              </td>
-                              <td className="py-3 px-3 text-right font-mono text-slate-500 align-top">
-                                
-    LKR 125,000.00
-  
-                              </td>
-                              <td className="py-3 px-3 text-right font-mono font-semibold text-navy-primary align-top">
-                                
-    LKR 125,000.00
-  
-                              </td>
-                              <td className="py-3 px-3 text-right font-mono text-slate-500 align-top">
-                                
-    0.00
-  
-                              </td>
-                              <td className="py-3 px-3 align-top">
-                                <p className="text-navy-primary font-medium leading-tight text-[11px]">
-                                  Duplicate invoice token hash suppressed upon multi-factor PO verification check.
-                                </p>
-                                <div className="flex items-center gap-2 mt-1.5 text-[10px] text-slate-500 font-mono">
-                                  <span>
-                                    09 Nov 2026
-                                  </span>
-                                  <span>
-                                    •
-                                  </span>
-                                  <span className="inline-flex items-center gap-1 text-slate-600">
-                                    <span className="w-3.5 h-3.5 rounded bg-slate-200 text-slate-700 text-[9px] flex items-center justify-center font-bold">
-                                      AI
-                                    </span>
-                                    
-        Rule Set 04 (Automated)
-      
-                                  </span>
-                                </div>
-                              </td>
-                            </tr>
-                          </tbody>
+                          ) : (
+                            reportRows.map((row) => (
+                              <tr key={row.txn_id} className="hover:bg-canvas-bg/60 transition-colors">
+                                <td className="px-4 py-3 font-mono text-xs font-semibold text-accent-cobalt">{row.txn_id}</td>
+                                <td className="px-4 py-3 text-xs text-text-muted">{row.date ?? '—'}</td>
+                                <td className="px-4 py-3 font-medium">{row.party || '—'}</td>
+                                <td className="px-4 py-3 font-mono text-xs text-text-muted">{row.reference || '—'}</td>
+                                <td className="px-4 py-3 text-xs text-text-muted">{row.doc_type}</td>
+                                <td className="px-4 py-3 text-right font-mono text-xs">
+                                  {row.recorded_sum !== null
+                                    ? `LKR ${row.recorded_sum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                    : '—'}
+                                </td>
+                                <td className="px-4 py-3 text-center text-xs font-medium">{row.status}</td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
                         </table>
                       </div>
                     </div>
@@ -1159,7 +823,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                               <div>
                                 REF: 
                                 <strong className="text-navy-primary">
-                                  RPT-2026-00086
+                                  —
                                 </strong>
                               </div>
                               <div>
@@ -1354,7 +1018,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                               Sign-Off Required
                             </div>
                             <div className="text-[9px] text-slate-600 font-mono mt-0.5 font-medium">
-                              Alex Morgan (Admin)
+                              —
                             </div>
                           </div>
                           <div className="p-2.5 rounded bg-slate-50 border border-dashed border-slate-200 text-left opacity-70">

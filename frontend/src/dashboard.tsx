@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react'
-import { AlertCircle, AlertTriangle, ArrowRight, ArrowUp, Bell, CheckCheck, CheckSquare, ChevronDown, Download, FileCheck2, FileText, Filter, Landmark, LayoutDashboard, LayoutGrid, List, LogOut, Receipt, Search, Settings, Upload, UploadCloud } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react'
+import { api } from './api'
+import { AlertTriangle, ArrowRight, Bell, CheckCheck, CheckSquare, ChevronDown, Download, FileCheck2, FileText, Filter, Landmark, LayoutDashboard, LayoutGrid, List, LogOut, Receipt, Search, Settings, Upload, UploadCloud } from 'lucide-react';
 
-function ExecutiveOperationsChart() {
+function ExecutiveOperationsChart({ hasData }: { hasData: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -67,56 +68,67 @@ function ExecutiveOperationsChart() {
         context.fillText(label, x(42), y(coordinate))
       }
 
-      const drawTransactionsCurve = () => {
+      if (hasData) {
+        const drawTransactionsCurve = () => {
+          context.beginPath()
+          context.moveTo(x(60), y(200))
+          context.quadraticCurveTo(x(120), y(185), x(180), y(160))
+          context.quadraticCurveTo(x(240), y(135), x(300), y(135))
+          context.quadraticCurveTo(x(360), y(135), x(420), y(112))
+          context.quadraticCurveTo(x(480), y(89), x(540), y(128))
+          context.quadraticCurveTo(x(600), y(167), x(660), y(85))
+          context.quadraticCurveTo(x(720), y(3), x(780), y(70))
+          context.quadraticCurveTo(x(840), y(137), x(900), y(45))
+        }
+
+        const areaGradient = context.createLinearGradient(0, y(20), 0, y(230))
+        areaGradient.addColorStop(0, 'rgba(49, 87, 183, 0.1)')
+        areaGradient.addColorStop(1, 'rgba(49, 87, 183, 0)')
+        drawTransactionsCurve()
+        context.lineTo(x(900), y(230))
+        context.lineTo(x(60), y(230))
+        context.closePath()
+        context.fillStyle = areaGradient
+        context.fill()
+
+        drawTransactionsCurve()
+        context.strokeStyle = '#3157B7'
+        context.lineWidth = 2.25 * lineScale
+        context.lineCap = 'round'
+        context.stroke()
+
         context.beginPath()
-        context.moveTo(x(60), y(200))
-        context.quadraticCurveTo(x(120), y(185), x(180), y(160))
-        context.quadraticCurveTo(x(240), y(135), x(300), y(135))
-        context.quadraticCurveTo(x(360), y(135), x(420), y(112))
-        context.quadraticCurveTo(x(480), y(89), x(540), y(128))
-        context.quadraticCurveTo(x(600), y(167), x(660), y(85))
-        context.quadraticCurveTo(x(720), y(3), x(780), y(70))
-        context.quadraticCurveTo(x(840), y(137), x(900), y(45))
+        context.moveTo(x(60), y(220))
+        context.quadraticCurveTo(x(120), y(212), x(180), y(198))
+        context.quadraticCurveTo(x(240), y(184), x(300), y(182))
+        context.quadraticCurveTo(x(360), y(180), x(420), y(168))
+        context.quadraticCurveTo(x(480), y(156), x(540), y(172))
+        context.quadraticCurveTo(x(600), y(188), x(660), y(152))
+        context.quadraticCurveTo(x(720), y(116), x(780), y(140))
+        context.quadraticCurveTo(x(840), y(164), x(900), y(126))
+        context.strokeStyle = '#667085'
+        context.lineWidth = 1.75 * lineScale
+        context.setLineDash([4 * lineScale, 3 * lineScale])
+        context.stroke()
+        context.setLineDash([])
+
+        context.beginPath()
+        context.moveTo(x(820), y(20))
+        context.lineTo(x(820), y(230))
+        context.strokeStyle = '#667085'
+        context.lineWidth = lineScale
+        context.setLineDash([2 * lineScale, 2 * lineScale])
+        context.stroke()
+      } else {
+        // Faint flat baseline when no activity exists
+        context.beginPath()
+        context.moveTo(x(60), y(229))
+        context.lineTo(x(900), y(229))
+        context.strokeStyle = '#CBD5E1'
+        context.lineWidth = 1.5 * lineScale
+        context.setLineDash([])
+        context.stroke()
       }
-
-      const areaGradient = context.createLinearGradient(0, y(20), 0, y(230))
-      areaGradient.addColorStop(0, 'rgba(49, 87, 183, 0.1)')
-      areaGradient.addColorStop(1, 'rgba(49, 87, 183, 0)')
-      drawTransactionsCurve()
-      context.lineTo(x(900), y(230))
-      context.lineTo(x(60), y(230))
-      context.closePath()
-      context.fillStyle = areaGradient
-      context.fill()
-
-      drawTransactionsCurve()
-      context.strokeStyle = '#3157B7'
-      context.lineWidth = 2.25 * lineScale
-      context.lineCap = 'round'
-      context.stroke()
-
-      context.beginPath()
-      context.moveTo(x(60), y(220))
-      context.quadraticCurveTo(x(120), y(212), x(180), y(198))
-      context.quadraticCurveTo(x(240), y(184), x(300), y(182))
-      context.quadraticCurveTo(x(360), y(180), x(420), y(168))
-      context.quadraticCurveTo(x(480), y(156), x(540), y(172))
-      context.quadraticCurveTo(x(600), y(188), x(660), y(152))
-      context.quadraticCurveTo(x(720), y(116), x(780), y(140))
-      context.quadraticCurveTo(x(840), y(164), x(900), y(126))
-      context.strokeStyle = '#667085'
-      context.lineWidth = 1.75 * lineScale
-      context.setLineDash([4 * lineScale, 3 * lineScale])
-      context.stroke()
-      context.setLineDash([])
-
-      context.beginPath()
-      context.moveTo(x(820), y(20))
-      context.lineTo(x(820), y(230))
-      context.strokeStyle = '#667085'
-      context.lineWidth = lineScale
-      context.setLineDash([2 * lineScale, 2 * lineScale])
-      context.stroke()
       context.setLineDash([])
 
       for (const [coordinate, color, radius] of [
@@ -142,13 +154,48 @@ function ExecutiveOperationsChart() {
     const resizeObserver = new ResizeObserver(draw)
     resizeObserver.observe(canvas)
     draw()
-    return () => resizeObserver.disconnect()
-  }, [])
+  return () => resizeObserver.disconnect()
+  }, [hasData])
 
   return <canvas aria-label="Transactions analyzed and documents processed over time" className="w-full h-full" ref={canvasRef} role="img" />
 }
 
 export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
+  const [summary, setSummary] = useState({
+    transactions: 0,
+    documents: 0,
+    valid: 0,
+    review: 0,
+    calc_error: 0,
+    approved: 0,
+    anomalies: 0,
+  })
+  const [recentTxns, setRecentTxns] = useState<Array<{
+    txn_id: string
+    date: string | null
+    party: string | null
+    reference: string | null
+    doc_type: string
+    recorded_sum: number | null
+    status: string
+  }>>([])
+
+  useEffect(() => {
+    api<typeof summary>('/api/dashboard/summary')
+      .then(setSummary)
+      .catch((error) => console.error(error))
+    api<{ items: typeof recentTxns }>('/api/transactions?page=1&page_size=5')
+      .then((res) => setRecentTxns(res.items))
+      .catch((error) => console.error(error))
+  }, [])
+
+  const [chartRange, setChartRange] = useState<'7d' | '30d' | '90d'>('30d')
+  const hasData = summary.transactions > 0 || summary.documents > 0 || recentTxns.length > 0
+  const totalTxns = summary.transactions
+  const validPct = totalTxns > 0 ? ((summary.valid / totalTxns) * 100).toFixed(1) : null
+  const reviewPct = totalTxns > 0 ? ((summary.review / totalTxns) * 100).toFixed(1) : null
+  const calcErrorPct = totalTxns > 0 ? ((summary.calc_error / totalTxns) * 100).toFixed(1) : null
+
   return (
     <div className="theme-dashboard bg-canvas-bg font-sans text-text-main antialiased selection:bg-accent-cobalt selection:text-white">
       {/* SIDEBAR NAVIGATION (#172033) */}
@@ -300,7 +347,7 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                   </span>
                 </div>
                 <h1 className="font-display text-[26px] text-text-main tracking-tight font-extrabold leading-tight">
-                  Good morning, Alex.
+                  Good morning,
                 </h1>
                 <p className="text-[13px] text-text-muted">
                   Your financial operations at a glance.
@@ -326,17 +373,20 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                 {/* Sync Status Note */}
                 <div className="hidden xl:flex flex-col items-end px-1 text-[11px] text-text-muted">
                   <span className="flex items-center gap-1.5 font-medium text-text-main">
-                    <span className="w-1.5 h-1.5 rounded-full bg-accent-cobalt shrink-0"></span>
-                    
-              Synced today at 08:42 EST
-            
+                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${hasData ? 'bg-accent-cobalt' : 'bg-slate-300'}`}></span>
+                    {hasData ? 'Synced' : 'Not synced yet'}
                   </span>
                   <span className="text-[10px] text-text-muted">
                     Autonomous Feed #824
                   </span>
                 </div>
                 {/* Export Report Button (Cobalt #3157B7) */}
-                <button className="flex items-center gap-2 px-4 h-9 bg-accent-cobalt hover:bg-accent-cobalt-hover text-white transition-all rounded-full text-[13px] font-medium shadow-xs active:translate-y-px" id="btn-export" type="button">
+                <button
+                  className="flex items-center gap-2 px-4 h-9 bg-accent-cobalt hover:bg-accent-cobalt-hover text-white transition-all rounded-full text-[13px] font-medium shadow-xs active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-accent-cobalt"
+                  disabled={!hasData}
+                  id="btn-export"
+                  type="button"
+                >
                   <Download className="lucide lucide-download w-4 h-4 text-white" aria-hidden="true" strokeWidth={1.75} />
                   <span>
                     Export Report
@@ -360,13 +410,7 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                   <div className="my-2.5 flex flex-col">
                     <div className="flex items-baseline gap-2">
                       <span className="font-display text-[26px] font-extrabold tracking-tight text-white tabular-nums leading-none">
-                        12,486
-                      </span>
-                      <span className="text-[11px] font-semibold text-slate-300 flex items-center">
-                        <ArrowUp className="lucide lucide-arrow-up w-3 h-3 mr-0.5" strokeWidth={2} />
-                        
-          4.2%
-        
+                        {summary.transactions.toLocaleString()}
                       </span>
                     </div>
                     <span className="text-[13px] font-semibold text-white mt-1.5">
@@ -379,10 +423,10 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                 </div>
                 <div className="pt-2.5 border-t border-white/10 flex items-center justify-between text-[11px] font-medium text-slate-300">
                   <span>
-                    Avg: 416/day
+                    {hasData ? 'Avg: —' : 'No data yet'}
                   </span>
                   <span className="text-white font-semibold">
-                    99.8% Parsed
+                    {hasData ? '— Parsed' : '—'}
                   </span>
                 </div>
               </div>
@@ -400,7 +444,7 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                   <div className="my-2.5 flex flex-col">
                     <div className="flex items-baseline gap-2">
                       <span className="font-display text-[26px] font-bold text-text-main tabular-nums leading-none">
-                        500
+                        {summary.documents.toLocaleString()}
                       </span>
                     </div>
                     <span className="text-[13px] font-semibold text-text-main mt-1.5">
@@ -413,10 +457,10 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                 </div>
                 <div className="pt-2.5 text-[11px] font-medium text-text-muted border-t border-border-hairline/60 flex items-center justify-between">
                   <span>
-                    Pipeline Inflow
+                    {hasData ? 'Pipeline Inflow' : 'No data yet'}
                   </span>
                   <span className="font-semibold text-text-main">
-                    100% OCR Valid
+                    {hasData ? '— OCR Valid' : '—'}
                   </span>
                 </div>
               </div>
@@ -434,9 +478,8 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                   <div className="my-2.5 flex flex-col">
                     <div className="flex items-baseline gap-2">
                       <span className="font-display text-[26px] font-bold text-text-main tabular-nums leading-none">
-                        214
+                        {summary.calc_error.toLocaleString()}
                       </span>
-                      <span className="w-1.5 h-1.5 rounded-full bg-sem-warning shrink-0 mb-1"></span>
                     </div>
                     <span className="text-[13px] font-semibold text-text-main mt-1.5">
                       Validation Errors
@@ -448,10 +491,10 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                 </div>
                 <div className="pt-2.5 text-[11px] font-medium text-text-muted border-t border-border-hairline/60 flex items-center justify-between">
                   <span>
-                    Rate: 1.7% total
+                    Rate: {calcErrorPct !== null ? `${calcErrorPct}% total` : '—'}
                   </span>
-                  <span className="font-semibold text-sem-warning">
-                    Requires Review
+                  <span className="font-medium text-text-muted">
+                    {summary.calc_error > 0 ? 'Requires Review' : 'No data yet'}
                   </span>
                 </div>
               </div>
@@ -462,20 +505,11 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                     <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
                       ML Intelligence
                     </span>
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white text-[10px] font-mono font-semibold text-slate-800 border border-slate-200 shadow-2xs shrink-0 whitespace-nowrap">
-                      <span className="w-1.5 h-1.5 rounded-full bg-red-800 shrink-0"></span>
-                      327 Flags
-      
-                    </span>
                   </div>
                   <div className="my-2.5 flex flex-col">
                     <div className="flex items-baseline gap-2">
                       <span className="font-display text-[26px] font-bold text-text-main tabular-nums leading-none">
-                        327
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-slate-800 font-mono bg-white border border-slate-200 px-2.5 py-0.5 rounded-full shadow-2xs shrink-0 whitespace-nowrap">
-                        <span className="w-1.5 h-1.5 rounded-full bg-red-800 shrink-0"></span>
-                        24 crit
+                        {summary.anomalies.toLocaleString()}
                       </span>
                     </div>
                     <span className="text-[13px] font-semibold text-text-main mt-1.5">
@@ -486,15 +520,12 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                     </p>
                   </div>
                 </div>
-                <div className="pt-2.5 text-[11px] font-semibold text-sem-critical border-t border-border-hairline/60 flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <AlertTriangle className="lucide lucide-alert-triangle w-3.5 h-3.5 text-sem-critical" strokeWidth={1.75} />
-                    <span>
-                      Action required
-                    </span>
-                  </div>
+                <div className="pt-2.5 text-[11px] font-medium text-text-muted border-t border-border-hairline/60 flex items-center justify-between">
+                  <span>
+                    {summary.anomalies > 0 ? 'Action required' : 'No data yet'}
+                  </span>
                   <span className="font-mono text-[10px] text-text-muted">
-                    Conf &gt;94%
+                    Conf —
                   </span>
                 </div>
               </div>
@@ -505,16 +536,11 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                     <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
                       Resolution
                     </span>
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white text-[10px] font-mono font-semibold text-slate-800 border border-slate-200 shadow-2xs shrink-0 whitespace-nowrap">
-                      <span className="w-1.5 h-1.5 rounded-full bg-sem-success shrink-0"></span>
-                      Active
-      
-                    </span>
                   </div>
                   <div className="my-2.5 flex flex-col">
                     <div className="flex items-baseline gap-2">
                       <span className="font-display text-[26px] font-bold text-text-main tabular-nums leading-none">
-                        86
+                        {summary.approved.toLocaleString()}
                       </span>
                     </div>
                     <span className="text-[13px] font-semibold text-text-main mt-1.5">
@@ -525,15 +551,12 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                     </p>
                   </div>
                 </div>
-                <div className="pt-2.5 text-[11px] font-semibold text-sem-success border-t border-border-hairline/60 flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <CheckCheck className="lucide lucide-check-check w-3.5 h-3.5 text-sem-success" strokeWidth={1.75} />
-                    <span>
-                      Fully verified
-                    </span>
-                  </div>
+                <div className="pt-2.5 text-[11px] font-medium text-text-muted border-t border-border-hairline/60 flex items-center justify-between">
+                  <span>
+                    {summary.approved > 0 ? 'Fully verified' : 'No data yet'}
+                  </span>
                   <span className="font-mono text-[10px] text-text-muted">
-                    100% Signed
+                    —
                   </span>
                 </div>
               </div>
@@ -550,28 +573,43 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
-                <button className="flex items-center gap-2 px-3 h-9 bg-white hover:bg-canvas-bg text-text-main border border-border-hairline rounded-md text-xs font-medium transition-colors shadow-xs active:translate-y-px" id="qa-upload" type="button">
-                  <Upload className="lucide lucide-upload w-3.5 h-3.5 text-accent-cobalt" strokeWidth={1.75} />
+                <button className="flex items-center gap-2 px-3 h-9 bg-accent-cobalt hover:bg-accent-cobalt-hover text-white rounded-md text-xs font-medium transition-colors shadow-xs active:translate-y-px" id="qa-upload" type="button">
+                  <Upload className="lucide lucide-upload w-3.5 h-3.5 text-white" strokeWidth={1.75} />
                   <span>
                     Upload Documents
                   </span>
-                  <kbd className="px-1.5 py-0.5 rounded-sm bg-canvas-bg text-text-muted text-[10px] font-mono border border-border-hairline ml-0.5">
+                  <kbd className="px-1.5 py-0.5 rounded-sm bg-white/15 text-white text-[10px] font-mono border border-white/20 ml-0.5">
                     ⌘U
                   </kbd>
                 </button>
-                <button className="flex items-center gap-2 px-3 h-9 bg-white hover:bg-canvas-bg text-text-main border border-border-hairline rounded-md text-xs font-medium transition-colors shadow-xs active:translate-y-px" id="qa-txns" type="button">
+                <button
+                  className="flex items-center gap-2 px-3 h-9 bg-white hover:bg-canvas-bg text-text-main border border-border-hairline rounded-md text-xs font-medium transition-colors shadow-xs active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white"
+                  disabled={!hasData}
+                  id="qa-txns"
+                  type="button"
+                >
                   <List className="lucide lucide-list w-3.5 h-3.5 text-text-muted" strokeWidth={1.75} />
                   <span>
                     Review Transactions
                   </span>
                 </button>
-                <button className="flex items-center gap-2 px-3 h-9 bg-white hover:bg-canvas-bg text-text-main border border-border-hairline rounded-md text-xs font-medium transition-colors shadow-xs active:translate-y-px" id="qa-anomalies" type="button">
+                <button
+                  className="flex items-center gap-2 px-3 h-9 bg-white hover:bg-canvas-bg text-text-main border border-border-hairline rounded-md text-xs font-medium transition-colors shadow-xs active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white"
+                  disabled={!hasData}
+                  id="qa-anomalies"
+                  type="button"
+                >
                   <AlertTriangle className="lucide lucide-alert-triangle w-3.5 h-3.5 text-sem-critical" strokeWidth={1.75} />
                   <span>
                     Investigate Anomalies
                   </span>
                 </button>
-                <button className="flex items-center gap-2 px-3 h-9 bg-white hover:bg-canvas-bg text-text-main border border-border-hairline rounded-md text-xs font-medium transition-colors shadow-xs active:translate-y-px" id="qa-reports" type="button">
+                <button
+                  className="flex items-center gap-2 px-3 h-9 bg-white hover:bg-canvas-bg text-text-main border border-border-hairline rounded-md text-xs font-medium transition-colors shadow-xs active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white"
+                  disabled={!hasData}
+                  id="qa-reports"
+                  type="button"
+                >
                   <CheckCheck className="lucide lucide-check-check w-3.5 h-3.5 text-accent-cobalt" strokeWidth={1.75} />
                   <span>
                     View Corrected Reports
@@ -613,13 +651,28 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                   </div>
                   {/* Time filter tabs (6px radius) */}
                   <div className="flex items-center bg-canvas-bg border border-border-hairline p-0.5 rounded-md text-xs">
-                    <button className="chart-filter px-2.5 py-1 rounded-md text-text-muted hover:text-text-main font-medium" data-range="7d" type="button">
+                    <button
+                      className={`chart-filter px-2.5 py-1 rounded-md transition-colors ${chartRange === '7d' ? 'bg-white text-text-main font-semibold shadow-xs border border-border-hairline' : 'text-text-muted hover:text-text-main font-medium'}`}
+                      data-range="7d"
+                      onClick={() => setChartRange('7d')}
+                      type="button"
+                    >
                       7 Days
                     </button>
-                    <button className="chart-filter px-2.5 py-1 rounded-md bg-white text-text-main font-semibold shadow-xs border border-border-hairline" data-range="30d" type="button">
+                    <button
+                      className={`chart-filter px-2.5 py-1 rounded-md transition-colors ${chartRange === '30d' ? 'bg-white text-text-main font-semibold shadow-xs border border-border-hairline' : 'text-text-muted hover:text-text-main font-medium'}`}
+                      data-range="30d"
+                      onClick={() => setChartRange('30d')}
+                      type="button"
+                    >
                       30 Days
                     </button>
-                    <button className="chart-filter px-2.5 py-1 rounded-md text-text-muted hover:text-text-main font-medium" data-range="90d" type="button">
+                    <button
+                      className={`chart-filter px-2.5 py-1 rounded-md transition-colors ${chartRange === '90d' ? 'bg-white text-text-main font-semibold shadow-xs border border-border-hairline' : 'text-text-muted hover:text-text-main font-medium'}`}
+                      data-range="90d"
+                      onClick={() => setChartRange('90d')}
+                      type="button"
+                    >
                       3 Months
                     </button>
                   </div>
@@ -627,51 +680,13 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
               </div>
               {/* Chart Visualization Container */}
               <div className="relative w-full h-75 select-none" id="chart-container">
-                <ExecutiveOperationsChart />
-                {/* Hover Tooltip Preview Box in #172033 */}
-                <div className="absolute top-8 right-24 bg-navy-primary text-white px-3.5 py-3 rounded-md shadow-sm pointer-events-none transition-all duration-150 flex flex-col gap-1.5 min-w-50 border border-navy-subtle" id="chart-tooltip">
-                  <div className="flex items-center justify-between border-b border-white/10 pb-1.5 text-[11px] text-slate-300 font-medium">
-                    <span>
-                      Snapshot Timestamp
-                    </span>
-                    <span className="text-white font-semibold">
-                      Nov 08, 2026
-                    </span>
+                <ExecutiveOperationsChart hasData={hasData} />
+                {!hasData && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none gap-1.5 pb-6">
+                    <UploadCloud className="w-5 h-5 text-slate-400" strokeWidth={1.75} />
+                    <p className="text-xs text-text-muted">No activity yet. Upload documents to start tracking.</p>
                   </div>
-                  <div className="flex items-center justify-between text-xs pt-0.5">
-                    <span className="flex items-center gap-1.5 text-slate-200">
-                      <span className="w-2 h-2 rounded-full bg-accent-cobalt shrink-0"></span>
-                      
-                Transactions
-              
-                    </span>
-                    <span className="font-bold text-white tabular-nums">
-                      482
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-1.5 text-slate-200">
-                      <span className="w-2 h-2 rounded-full bg-text-muted shrink-0"></span>
-                      
-                Documents
-              
-                    </span>
-                    <span className="font-bold text-white tabular-nums">
-                      21
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] text-sem-critical font-semibold pt-1 border-t border-white/5">
-                    <span className="flex items-center gap-1">
-                      <AlertCircle className="lucide lucide-alert-circle w-3 h-3" aria-hidden="true" strokeWidth={1.75} />
-                      
-                Model Alerts
-              
-                    </span>
-                    <span className="tabular-nums">
-                      3 Flags
-                    </span>
-                  </div>
-                </div>
+                )}
               </div>
             </section>
             {/* COMPARATIVE BREAKDOWN: VALIDATION OVERVIEW vs AI ANOMALY OVERVIEW */}
@@ -701,32 +716,33 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                   <div className="mt-4">
                     <div className="flex items-center justify-between text-xs mb-2 text-text-muted">
                       <span className="font-medium">
-                        Portfolio Distribution (12,486 Total)
+                        Portfolio Distribution ({totalTxns.toLocaleString()} Total)
                       </span>
-                      <span className="font-bold text-sem-success tabular-nums">
-                        95.3% Healthy
+                      <span className={`font-bold tabular-nums ${validPct !== null ? 'text-sem-success' : 'text-text-muted'}`}>
+                        {validPct !== null ? `${validPct}% Healthy` : '—'}
                       </span>
                     </div>
                     <div className="h-2.5 w-full bg-canvas-bg rounded-sm overflow-hidden flex border border-border-hairline">
-                      <div className="h-full bg-sem-success" style={{ width: "95.3%" }} title="Valid: 95.3%"></div>
-                      <div className="h-full bg-sem-warning" style={{ width: "3.0%" }} title="Requires Review: 3.0%"></div>
-                      <div className="h-full bg-sem-critical" style={{ width: "1.7%" }} title="Calculation Errors: 1.7%"></div>
+                      {hasData && (
+                        <>
+                          <div className="h-full bg-sem-success" style={{ width: `${validPct ?? 0}%` }} title={`Valid: ${validPct ?? 0}%`}></div>
+                          <div className="h-full bg-sem-warning" style={{ width: `${reviewPct ?? 0}%` }} title={`Requires Review: ${reviewPct ?? 0}%`}></div>
+                          <div className="h-full bg-sem-critical" style={{ width: `${calcErrorPct ?? 0}%` }} title={`Calculation Errors: ${calcErrorPct ?? 0}%`}></div>
+                        </>
+                      )}
                     </div>
                     <div className="flex items-center gap-4 mt-2.5 text-[11px] font-medium text-text-muted">
                       <span className="flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-xs bg-sem-success shrink-0"></span>
-                         Valid (95.3%)
-        
+                        Valid ({validPct !== null ? `${validPct}%` : '—'})
                       </span>
                       <span className="flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-xs bg-sem-warning shrink-0"></span>
-                         Requires Review (3.0%)
-        
+                        Requires Review ({reviewPct !== null ? `${reviewPct}%` : '—'})
                       </span>
                       <span className="flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-xs bg-sem-critical shrink-0"></span>
-                         Errors (1.7%)
-        
+                        Errors ({calcErrorPct !== null ? `${calcErrorPct}%` : '—'})
                       </span>
                     </div>
                   </div>
@@ -744,7 +760,7 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                           Formula clean
                         </span>
                         <span className="font-bold text-text-main tabular-nums">
-                          11,900
+                          {summary.valid.toLocaleString()}
                         </span>
                       </div>
                     </div>
@@ -760,7 +776,7 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                           Header ambiguity
                         </span>
                         <span className="font-bold text-text-main tabular-nums">
-                          372
+                          {summary.review.toLocaleString()}
                         </span>
                       </div>
                     </div>
@@ -776,7 +792,7 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                           Syntax mismatch
                         </span>
                         <span className="font-bold text-text-main tabular-nums">
-                          214
+                          {summary.calc_error.toLocaleString()}
                         </span>
                       </div>
                     </div>
@@ -814,82 +830,50 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                     </div>
                     <div className="text-right">
                       <span className="font-display text-xl font-bold text-text-main block tabular-nums leading-tight">
-                        327
+                        {summary.anomalies.toLocaleString()}
                       </span>
                       <span className="text-[10px] uppercase font-semibold text-text-muted tracking-wider">
                         Total Flags
                       </span>
                     </div>
                   </div>
-                  {/* Severity Tier Rows with crisp spacing and badges */}
-                  <div className="flex flex-col gap-2 mt-4">
-                    {/* Critical */}
-                    <div className="px-3 py-2 rounded-md bg-canvas-bg border border-border-hairline flex items-center justify-between hover:border-slate-300 transition-colors">
-                      <div className="flex items-center gap-2.5">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white text-[10px] font-mono font-bold text-slate-800 border border-slate-200 shadow-2xs uppercase tracking-wider shrink-0 whitespace-nowrap">
-                          <span className="w-1.5 h-1.5 rounded-full bg-red-800 shrink-0"></span>
-                          Critical
-                        </span>
-                        <span className="text-xs text-text-main font-medium">
-                          Unregistered counterparty SWIFT routing
+                  {/* Severity Tier Rows / Empty State */}
+                  {summary.anomalies === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-10 text-center gap-1.5">
+                      <AlertTriangle className="w-5 h-5 text-slate-400" strokeWidth={1.75} />
+                      <p className="text-xs text-text-muted">No anomalies detected. Upload documents to begin analysis.</p>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-2 mt-4">
+                      {/* Critical */}
+                      <div className="px-3 py-2 rounded-md bg-canvas-bg border border-border-hairline flex items-center justify-between hover:border-slate-300 transition-colors">
+                        <div className="flex items-center gap-2.5">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white text-[10px] font-mono font-bold text-slate-800 border border-slate-200 shadow-2xs uppercase tracking-wider shrink-0 whitespace-nowrap">
+                            <span className="w-1.5 h-1.5 rounded-full bg-red-800 shrink-0"></span>
+                            Critical
+                          </span>
+                          <span className="text-xs text-text-main font-medium">
+                            Unregistered counterparty SWIFT routing
+                          </span>
+                        </div>
+                        <span className="text-[13px] font-bold text-sem-critical tabular-nums">
+                          0
                         </span>
                       </div>
-                      <span className="text-[13px] font-bold text-sem-critical tabular-nums">
-                        24
-                      </span>
                     </div>
-                    {/* High */}
-                    <div className="px-3 py-2 rounded-md bg-canvas-bg border border-border-hairline flex items-center justify-between hover:border-slate-300 transition-colors">
-                      <div className="flex items-center gap-2.5">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white text-[10px] font-mono font-bold text-slate-800 border border-slate-200 shadow-2xs uppercase tracking-wider shrink-0 whitespace-nowrap">
-                          <span className="w-1.5 h-1.5 rounded-full bg-sem-warning shrink-0"></span>
-                          High
-                        </span>
-                        <span className="text-xs text-text-main font-medium">
-                          Out-of-band disbursement amount
-                        </span>
-                      </div>
-                      <span className="text-[13px] font-bold text-text-main tabular-nums">
-                        68
-                      </span>
-                    </div>
-                    {/* Medium */}
-                    <div className="px-3 py-2 rounded-md bg-canvas-bg border border-border-hairline flex items-center justify-between hover:border-slate-300 transition-colors">
-                      <div className="flex items-center gap-2.5">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white text-[10px] font-mono font-bold text-slate-800 border border-slate-200 shadow-2xs uppercase tracking-wider shrink-0 whitespace-nowrap">
-                          <span className="w-1.5 h-1.5 rounded-full bg-sem-warning shrink-0"></span>
-                          Medium
-                        </span>
-                        <span className="text-xs text-text-main font-medium">
-                          Duplicate invoice reference sequence
-                        </span>
-                      </div>
-                      <span className="text-[13px] font-bold text-text-main tabular-nums">
-                        112
-                      </span>
-                    </div>
-                    {/* Low */}
-                    <div className="px-3 py-2 rounded-md bg-canvas-bg border border-border-hairline flex items-center justify-between hover:border-slate-300 transition-colors">
-                      <div className="flex items-center gap-2.5">
-                        <span className="px-2 py-0.5 rounded-sm bg-slate-200 text-text-muted text-[10px] font-bold uppercase tracking-wider shrink-0">
-                          Low
-                        </span>
-                        <span className="text-xs text-text-main font-medium">
-                          Timestamp deviation &gt;48h from batch window
-                        </span>
-                      </div>
-                      <span className="text-[13px] font-bold text-text-main tabular-nums">
-                        123
-                      </span>
-                    </div>
-                  </div>
+                  )}
                 </div>
                 {/* Aligned Footer Action */}
                 <div className="pt-3.5 mt-2 border-t border-border-hairline flex items-center justify-between">
                   <span className="text-[11px] font-mono text-text-muted">
-                    Isolation Forest v2.9 · Conf &gt; 94%
+                    Autoencoder anomaly detection
                   </span>
-                  <button className="px-3.5 h-9 bg-accent-cobalt text-white hover:bg-accent-cobalt-hover transition-colors rounded-md text-xs font-medium flex items-center gap-1.5 shadow-xs active:translate-y-px" id="btn-investigate" type="button">
+                  <button
+                    className="px-3.5 h-9 bg-accent-cobalt text-white hover:bg-accent-cobalt-hover transition-colors rounded-md text-xs font-medium flex items-center gap-1.5 shadow-xs active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-accent-cobalt"
+                    disabled={summary.anomalies === 0}
+                    id="btn-investigate"
+                    type="button"
+                  >
                     <span>
                       Investigate Anomalies
                     </span>
@@ -944,199 +928,39 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border-hairline text-xs">
-                    {/* Row 1 */}
-                    <tr className="table-row-item hover:bg-canvas-bg cursor-pointer transition-colors group">
-                      <td className="py-3 px-4 font-mono font-bold text-text-main tabular-nums">
-                        DOC-2026-00500
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2">
-                          <FileText className="lucide lucide-file-text w-4 h-4 text-text-muted" strokeWidth={1.75} />
-                          <span className="font-medium text-text-main">
-                            Invoice processed
-                          </span>
-                          <span className="text-text-muted text-[11px]">
-                            · Apex Zurich Services
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-text-muted font-mono tabular-nums">
-                        11 Nov 2026, 08:34
-                      </td>
-                      <td className="py-3 px-4 w-44">
-                        <div className="inline-flex items-center gap-2 text-xs font-medium text-text-main">
-                          <span className="w-2 h-2 rounded-full bg-sem-success shrink-0"></span>
-                          <span>
-                            Completed
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 w-36 text-right">
-                        <button className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-text-main bg-white hover:bg-canvas-bg border border-border-hairline rounded-md transition-colors ml-auto shadow-xs active:translate-y-px" title="View Record Log" type="button">
-                          <FileText className="lucide lucide-file-text w-3.5 h-3.5 text-text-muted" strokeWidth={1.75} />
-                          <span>
-                            View Log
-                          </span>
-                        </button>
-                      </td>
-                    </tr>
-                    {/* Row 2 */}
-                    <tr className="table-row-item hover:bg-slate-50 border-l-2 border-l-rose-500 cursor-pointer transition-colors group">
-                      <td className="py-3 px-4 font-mono font-bold text-sem-critical tabular-nums">
-                        TXN-2026-08421
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2">
-                          <AlertTriangle className="lucide lucide-alert-triangle w-4 h-4 text-sem-critical" strokeWidth={1.75} />
-                          <span className="font-medium text-text-main">
-                            Potential anomaly detected
-                          </span>
-                          <span className="text-sem-critical text-[11px] font-semibold">
-                            · Out-of-band routing (IBAN-DE***89)
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-text-muted font-mono tabular-nums">
-                        10 Nov 2026, 17:15
-                      </td>
-                      <td className="py-3 px-4 w-44">
-                        <div className="inline-flex items-center gap-2 text-xs font-medium text-text-main">
-                          <span className="w-2 h-2 rounded-full bg-sem-critical shrink-0"></span>
-                          <span className="text-sem-critical font-semibold">
-                            Critical Review
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 w-36 text-right">
-                        <button className="inline-flex items-center gap-1.5 px-3 py-1 text-[11px] font-semibold text-rose-700 bg-white hover:bg-rose-50 border border-rose-200 rounded-full transition-colors ml-auto shadow-2xs active:translate-y-px" title="Inspect Anomaly" type="button">
-                          <AlertCircle className="lucide lucide-alert-circle w-3.5 h-3.5 text-sem-critical" strokeWidth={1.75} />
-                          <span>
-                            Inspect
-                          </span>
-                        </button>
-                      </td>
-                    </tr>
-                    {/* Row 3 */}
-                    <tr className="table-row-item hover:bg-canvas-bg cursor-pointer transition-colors group">
-                      <td className="py-3 px-4 font-mono font-bold text-text-main tabular-nums">
-                        RPT-2026-00086
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2">
-                          <FileCheck2 className="lucide lucide-file-check-2 w-4 h-4 text-text-muted" strokeWidth={1.75} />
-                          <span className="font-medium text-text-main">
-                            Report generated
-                          </span>
-                          <span className="text-text-muted text-[11px]">
-                            · Q4 Comprehensive Reconciliation
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-text-muted font-mono tabular-nums">
-                        11 Nov 2026, 09:12
-                      </td>
-                      <td className="py-3 px-4 w-44">
-                        <div className="inline-flex items-center gap-2 text-xs font-medium text-text-main">
-                          <span className="w-2 h-2 rounded-full bg-sem-warning shrink-0"></span>
-                          <span>
-                            Awaiting approval
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 w-36 text-right">
-                        <button className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-text-main bg-white hover:bg-canvas-bg border border-border-hairline rounded-md transition-colors ml-auto shadow-xs active:translate-y-px" title="Review Report Log" type="button">
-                          <FileText className="lucide lucide-file-text w-3.5 h-3.5 text-text-muted" strokeWidth={1.75} />
-                          <span>
-                            View Log
-                          </span>
-                        </button>
-                      </td>
-                    </tr>
-                    {/* Row 4 */}
-                    <tr className="table-row-item hover:bg-canvas-bg cursor-pointer transition-colors group">
-                      <td className="py-3 px-4 font-mono font-bold text-text-main tabular-nums">
-                        DOC-2026-00499
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2">
-                          <CheckCheck className="lucide lucide-check-check w-4 h-4 text-sem-success" strokeWidth={1.75} />
-                          <span className="font-medium text-text-main">
-                            Credit agreement verified
-                          </span>
-                          <span className="text-text-muted text-[11px]">
-                            · Geneva Liquidity Facility
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-text-muted font-mono tabular-nums">
-                        10 Nov 2026, 14:02
-                      </td>
-                      <td className="py-3 px-4 w-44">
-                        <div className="inline-flex items-center gap-2 text-xs font-medium text-text-main">
-                          <span className="w-2 h-2 rounded-full bg-sem-success shrink-0"></span>
-                          <span>
-                            Completed
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 w-36 text-right">
-                        <button className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-text-main bg-white hover:bg-canvas-bg border border-border-hairline rounded-md transition-colors ml-auto shadow-xs active:translate-y-px" title="View Record Log" type="button">
-                          <FileText className="lucide lucide-file-text w-3.5 h-3.5 text-text-muted" strokeWidth={1.75} />
-                          <span>
-                            View Log
-                          </span>
-                        </button>
-                      </td>
-                    </tr>
-                    {/* Row 5 */}
-                    <tr className="table-row-item hover:bg-canvas-bg cursor-pointer transition-colors group">
-                      <td className="py-3 px-4 font-mono font-bold text-text-main tabular-nums">
-                        TXN-2026-08419
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2">
-                          <CheckCheck className="lucide lucide-check-check w-4 h-4 text-accent-cobalt" strokeWidth={1.75} />
-                          <span className="font-medium text-text-main">
-                            Calculation discrepancy resolved
-                          </span>
-                          <span className="text-text-muted text-[11px]">
-                            · FX rounding delta ($0.42)
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-text-muted font-mono tabular-nums">
-                        10 Nov 2026, 11:45
-                      </td>
-                      <td className="py-3 px-4 w-44">
-                        <div className="inline-flex items-center gap-2 text-xs font-medium text-text-main">
-                          <span className="w-2 h-2 rounded-full bg-accent-cobalt shrink-0"></span>
-                          <span>
-                            Corrected
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 w-36 text-right">
-                        <button className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-text-main bg-white hover:bg-canvas-bg border border-border-hairline rounded-md transition-colors ml-auto shadow-xs active:translate-y-px" title="View Record Log" type="button">
-                          <FileText className="lucide lucide-file-text w-3.5 h-3.5 text-text-muted" strokeWidth={1.75} />
-                          <span>
-                            View Log
-                          </span>
-                        </button>
-                      </td>
-                    </tr>
-                  </tbody>
+                        <tbody className="divide-y divide-border-hairline text-[13px] text-text-main">
+                          {recentTxns.length === 0 ? (
+                            <tr>
+                              <td colSpan={7} className="px-4 py-10 text-center">
+                                <div className="flex flex-col items-center justify-center gap-1.5">
+                                  <FileText className="w-5 h-5 text-slate-400" strokeWidth={1.75} />
+                                  <p className="text-xs text-text-muted">No activity yet. Your audit trail will appear here.</p>
+                                </div>
+                              </td>
+                            </tr>
+                          ) : (
+                            recentTxns.map((row) => (
+                              <tr key={row.txn_id} className="hover:bg-canvas-bg/60 transition-colors">
+                                <td className="px-4 py-3 font-mono text-xs font-semibold text-accent-cobalt">{row.txn_id}</td>
+                                <td className="px-4 py-3 text-xs text-text-muted">{row.date ?? '—'}</td>
+                                <td className="px-4 py-3 font-medium">{row.party || '—'}</td>
+                                <td className="px-4 py-3 font-mono text-xs text-text-muted">{row.reference || '—'}</td>
+                                <td className="px-4 py-3 text-xs text-text-muted">{row.doc_type}</td>
+                                <td className="px-4 py-3 text-right font-mono text-xs">
+                                  {row.recorded_sum !== null
+                                    ? `LKR ${row.recorded_sum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                    : '—'}
+                                </td>
+                                <td className="px-4 py-3 text-center text-xs font-medium">{row.status}</td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
                 </table>
               </div>
-              <div className="pt-1 flex flex-col sm:flex-row items-center justify-between text-text-muted text-[11px] font-mono">
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-accent-cobalt shrink-0"></span>
-                  <span>
-                    Audit Trail SHA-256 Ledger: #d84a7e91...b52
-                  </span>
-                </div>
+              <div className="pt-1 flex flex-col sm:flex-row items-center justify-end text-text-muted text-[11px] font-mono">
                 <span className="mt-1 sm:mt-0">
-                  Showing 5 of 12,486 synchronized records
+                  Showing {recentTxns.length} of {summary.transactions.toLocaleString()} records
                 </span>
               </div>
             </section>

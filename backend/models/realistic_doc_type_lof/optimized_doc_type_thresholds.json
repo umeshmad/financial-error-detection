@@ -1,0 +1,23 @@
+{
+  "threshold_method": "lowest validation score threshold that stays within the per-type false-positive limit",
+  "max_validation_false_positives_per_type": 10,
+  "test_data_used_for_thresholds": false,
+  "validation_rows": {
+    "sales_invoice": 613,
+    "supplier_invoice": 374,
+    "payment_receipt": 519,
+    "bank_statement": 16115
+  },
+  "validation_false_positives": {
+    "sales_invoice": 10,
+    "supplier_invoice": 10,
+    "payment_receipt": 10,
+    "bank_statement": 10
+  },
+  "thresholds": {
+    "sales_invoice": 1.6958466657789946,
+    "supplier_invoice": 1.4239074298455607,
+    "payment_receipt": 1.494679284518862,
+    "bank_statement": 2.0767159415989447
+  }
+}

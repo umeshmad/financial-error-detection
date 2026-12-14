@@ -1,0 +1,25 @@
+{
+  "document_type": "sales_invoice",
+  "lof_params": {
+    "n_neighbors": 35,
+    "leaf_size": 100,
+    "metric": "chebyshev",
+    "p": 2
+  },
+  "threshold": 1.2481735578591833,
+  "threshold_source": "labeled validation split",
+  "validation_metrics": {
+    "rows": 715,
+    "precision": 0.481,
+    "recall": 0.3725,
+    "f1": 0.4199,
+    "tp": 38,
+    "fp": 41,
+    "fn": 64,
+    "tn": 572
+  },
+  "target_validation_fn": 10,
+  "validation_fp_budget": 41,
+  "train_rows": 2861,
+  "parameters_are_tuned": true
+}

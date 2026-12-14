@@ -1,5 +1,6 @@
 import os
 import uuid
+import logging
 from datetime import datetime
 from typing import List, Optional
 from fastapi import APIRouter, Depends, File, Form, UploadFile
@@ -12,6 +13,16 @@ from ..deps import get_current_user
 from ..upload.extractor import extract_document
 router = APIRouter(prefix="/api/documents")
 UPLOAD_DIR = os.getenv("UPLOAD_DIR", "uploads")
+logger = logging.getLogger(__name__)
+
+
+def phase(name: str, status: str, detail: Optional[str] = None) -> dict[str, str]:
+    result = {"name": name, "status": status}
+    if detail:
+        result["detail"] = detail
+    return result
+
+
 def make_transaction(db, document):
     # Builds the Transaction row for a saved Document.
     problems = run_checks(document.document_type, document.extracted)
@@ -41,13 +52,32 @@ def upload(
         # Step 1: read the file with your extractor
         try:
             result = extract_document(file_bytes, upload_file.filename, document_type)
-        except Exception as error:
-            results.append({"filename": upload_file.filename, "status": "failed", "error": str(error)})
+        except (OSError, RuntimeError, TypeError, ValueError) as error:
+            results.append({
+                "filename": upload_file.filename,
+                "status": "failed",
+                "error": str(error),
+                "phases": [
+                    phase("Upload", "complete"),
+                    phase("Extraction", "failed"),
+                ],
+            })
             continue
         # Step 2: only the five supported types are stored
         if result["document_type"] not in SUPPORTED_TYPES:
-            results.append({"filename": upload_file.filename, "status": "unsupported",
-                            "error": "Could not identify the document type"})
+            results.append({
+                "filename": upload_file.filename,
+                "status": "unsupported",
+                "error": "Could not identify the document type",
+                "phases": [
+                    phase("Upload", "complete"),
+                    phase("Extraction", "complete"),
+                    phase("Classification", "failed"),
+                    phase("Validation", "not_run"),
+                    phase("Anomaly scoring", "not_run"),
+                    phase("Save transaction", "not_run"),
+                ],
+            })
             continue
         # Step 3: keep a copy of the file on disk
         stored_path = os.path.join(UPLOAD_DIR, uuid.uuid4().hex + "_" + os.path.basename(upload_file.filename))
@@ -60,12 +90,47 @@ def upload(
         db.add(document)
         db.flush()
         transaction, problems = make_transaction(db, document)
+        score_result = None
+        scoring_error = None
         try:
-            score_transaction(transaction, document.extracted)  # model check
+            score_result = score_transaction(transaction, document.extracted)
             transaction.status = judge(problems, False, False, transaction.anomaly)  # suspicious -> Review
-        except Exception as error:
-            print("anomaly scoring skipped:", error)  # upload must still work
+        except (FileNotFoundError, OSError, RuntimeError, ValueError):
+            logger.exception("Anomaly scoring failed for uploaded document id %s", document.id)
+            scoring_error = "Anomaly scoring failed; the saved transaction needs review."
+            if transaction.status == "valid":
+                transaction.status = "review"
         db.commit()
-        results.append({"filename": upload_file.filename, "document_type": document.document_type,
-                        "txn_id": transaction.txn_id, "status": transaction.status, "problems": problems})
+        scoring_status = (
+            "complete" if score_result is not None
+            else "failed" if scoring_error
+            else "not_applicable"
+        )
+        response = {
+            "filename": upload_file.filename,
+            "document_type": document.document_type,
+            "txn_id": transaction.txn_id,
+            "status": transaction.status,
+            "problems": problems,
+            "phases": [
+                phase("Upload", "complete"),
+                phase("Extraction", "complete"),
+                phase("Validation", "complete", f"{len(problems)} finding(s)"),
+                phase(
+                    "Anomaly scoring",
+                    scoring_status,
+                    "No model is configured for this document type." if scoring_status == "not_applicable" else None,
+                ),
+                phase("Save transaction", "complete"),
+            ],
+        }
+        if score_result is not None:
+            response["scores"] = {
+                "autoencoder": score_result["ae_score"],
+                "lof": score_result["lof_score"],
+                "anomaly": score_result["anomaly"],
+            }
+        if scoring_error:
+            response["error"] = scoring_error
+        results.append(response)
     return results
