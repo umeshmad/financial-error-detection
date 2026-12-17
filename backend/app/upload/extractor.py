@@ -1,8 +1,10 @@
 import io
 import re
+from datetime import date as dt_date, timedelta
 
 import pdfplumber  # reads tables inside PDFs
 
+from .fields import check_receipt, add_invoice_fields, add_receipt_fields, normalize_type, type_from_title
 from .helpers import DATE_PATTERN, clean_date, clean_number
 from .pdf_text import read_file
 
@@ -70,7 +72,10 @@ KEYWORDS = {
 
 
 def detect_document_type(text):
-    """Add up the points for each type and return the winner."""
+    """Look at the title first, then add up the points for each type and return the winner."""
+    title_type = type_from_title(text)
+    if title_type:
+        return title_type
     text = text.lower()
     best_type = "unknown"
     best_score = 0
@@ -134,6 +139,17 @@ def extract_invoice(text):
         "currency": currency,
         "line_items": items,
         "subtotal": find_amount(lines, [r"sub[\s-]*total"]),
+        "discount": find_amount(lines, [r"\bdiscount\b"]),
+        "discount_rate": (
+            round(float(m.group(1)) / 100, 4)
+            if (m := re.search(r"discount[^\n\d%]{0,15}\(?(\d+(?:\.\d+)?)\s*%", text, re.I))
+            else None
+        ),
+        "payment_terms_days": (
+            int(m.group(1))
+            if (m := re.search(r"\bnet[ \t]+(\d+)\b", text, re.I))
+            else None
+        ),
         "tax": find_amount(lines, [r"\b(?:vat|gst|nbt|sales tax|tax)\b"],
                            exclude=r"invoice|\b(?:no|number|reg|registration|tin|id)\b"),
         "total": find_amount(lines, [r"grand\s*total", r"(?:total|balance)\s*(?:amount\s*)?due",
@@ -152,16 +168,65 @@ def check_invoice(data):
 
     items_sum = round(sum(i["amount"] for i in data["line_items"] if i["amount"] is not None), 2)
     subtotal, tax, total = data["subtotal"], data["tax"], data["total"]
+    discount = data.get("discount") or 0
+
+    for item in data["line_items"]:
+        qty, price, amount = item.get("qty"), item.get("unit_price"), item.get("amount")
+        if qty is not None and price is not None and amount is not None:
+            expected_line = round(qty * price, 2)
+            if abs(expected_line - amount) > 0.01:
+                desc = item.get("description") or "Line item"
+                problems.append({"field": "line_items",
+                                 "message": f"{desc}: {qty} × {price} = {expected_line}, but amount says {amount}"})
 
     # abs(a - b) > 0.01 means "the two numbers are not equal"
     if data["line_items"] and subtotal is not None and abs(items_sum - subtotal) > 0.01:
         problems.append({"field": "subtotal",
                          "message": f"Line items add up to {items_sum}, but subtotal says {subtotal}"})
 
-    if subtotal is not None and tax is not None and total is not None \
-            and abs(subtotal + tax - total) > 0.01:
-        problems.append({"field": "total",
-                         "message": f"Subtotal {subtotal} + tax {tax} = {round(subtotal + tax, 2)}, but total says {total}"})
+    corrected_subtotal = round(sum(
+        (i["qty"] * i["unit_price"] if i.get("qty") is not None and i.get("unit_price") is not None else (i.get("amount") or 0))
+        for i in data["line_items"]
+    ), 2) if data["line_items"] else subtotal
+
+    expected_disc = discount
+    if corrected_subtotal is not None and data.get("discount_rate") is not None and discount:
+        expected_disc = round(corrected_subtotal * data["discount_rate"], 2)
+        if abs(expected_disc - discount) > 0.01:
+            pct = round(data["discount_rate"] * 100, 2)
+            problems.append({"field": "discount",
+                             "message": f"Discount ({pct}%) on {corrected_subtotal} = {expected_disc}, but discount says {discount}"})
+
+    vat_rates = [r for r in (data.get("vat_rates") or []) if r is not None]
+    if corrected_subtotal is not None and vat_rates and tax is not None:
+        taxable = round(corrected_subtotal - expected_disc, 2)
+        expected_tax = round(taxable * vat_rates[0], 2)
+        if abs(expected_tax - tax) > 0.01:
+            pct = round(vat_rates[0] * 100, 2)
+            problems.append({"field": "tax",
+                             "message": f"VAT ({pct}%) on {taxable} = {expected_tax}, but VAT says {tax}"})
+
+    if subtotal is not None and tax is not None and total is not None:
+        expected_total = round(subtotal - discount + tax, 2)
+        if abs(expected_total - total) > 0.01:
+            if discount:
+                msg = f"Subtotal {subtotal} - discount {discount} + tax {tax} = {expected_total}, but total says {total}"
+            else:
+                msg = f"Subtotal {subtotal} + tax {tax} = {expected_total}, but total says {total}"
+            problems.append({"field": "total", "message": msg})
+
+    if data.get("date") and data.get("due_date"):
+        if data["due_date"] < data["date"]:
+            problems.append({"field": "due_date",
+                             "message": f"Due date {data['due_date']} is before invoice date {data['date']}"})
+        elif data.get("payment_terms_days") is not None:
+            try:
+                expected_due = (dt_date.fromisoformat(data["date"]) + timedelta(days=data["payment_terms_days"])).isoformat()
+                if data["due_date"] != expected_due:
+                    problems.append({"field": "due_date",
+                                     "message": f"Payment terms Net {data['payment_terms_days']} on {data['date']} give due date {expected_due}, but due date says {data['due_date']}"})
+            except ValueError:
+                pass
 
     return problems
 
@@ -408,13 +473,17 @@ def extract_document(file_bytes, filename, document_type=None):
     # Get the text.
     text, methods = read_file(file_bytes, filename)
 
-    # Find the type unless the user already gave it to us.
+    # Find the type unless the user already gave it to us (the upload screen sends short names like sales_inv).
+    document_type = normalize_type(document_type)
     if not document_type:
         document_type = detect_document_type(text)
 
     # Extract the fields, then check them.
-    if document_type in ("sales_invoice", "purchase_invoice", "payment_receipt"):
-        data = extract_invoice(text)
+    if document_type == "payment_receipt":
+        data = add_receipt_fields(extract_invoice(text), text)
+        problems = check_invoice(data) + check_receipt(data)
+    elif document_type in ("sales_invoice", "purchase_invoice"):
+        data = add_invoice_fields(extract_invoice(text), text, file_bytes, filename, document_type)
         problems = check_invoice(data)
     elif document_type == "bank_statement":
         data = extract_bank_statement(text, file_bytes, filename)

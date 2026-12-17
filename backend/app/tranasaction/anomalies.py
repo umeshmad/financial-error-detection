@@ -34,8 +34,12 @@ def model_info():
 @router.get("/summary")
 def summary(db: Session = Depends(get_db)):
     T = models.Transaction
-    scanned = db.scalar(select(func.count()).where(T.ae_score.is_not(None)))
-    flagged = db.scalar(select(func.count()).where(T.anomaly.is_(True)))
+    latest_ids = (
+        select(func.max(T.id))
+        .group_by(T.party, T.reference, T.txn_date, T.doc_type, T.recorded_sum)
+    )
+    scanned = db.scalar(select(func.count()).where(T.id.in_(latest_ids), T.ae_score.is_not(None)))
+    flagged = db.scalar(select(func.count()).where(T.id.in_(latest_ids), T.anomaly.is_(True)))
     return {"scanned": scanned, "flagged": flagged, "flag_rate_pct": round(flagged / scanned * 100, 1) if scanned else 0}
 @router.get("")
 def list_anomalies(page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100), db: Session = Depends(get_db)):
@@ -44,7 +48,11 @@ def list_anomalies(page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, 
     except FileNotFoundError as error:
         raise HTTPException(503, "Model files not found in the configured model folders") from error
     T = models.Transaction
-    query = select(T).where(T.anomaly.is_(True))
+    latest_ids = (
+        select(func.max(T.id))
+        .group_by(T.party, T.reference, T.txn_date, T.doc_type, T.recorded_sum)
+    )
+    query = select(T).where(T.id.in_(latest_ids), T.anomaly.is_(True))
     total = db.scalar(select(func.count()).select_from(query.subquery()))
     rows = db.scalars(query.order_by(T.ae_score.desc()).offset((page - 1) * page_size).limit(page_size)).all()
     return {"items": [to_anomaly_row(t) for t in rows], "total": total, "page": page}
@@ -61,7 +69,7 @@ def scan(rescore_all: bool = False, db: Session = Depends(get_db)):
     for t in db.scalars(query).all():
         document = db.get(models.Document, t.document_id)
         try:
-            anomaly.score_transaction(t, document.extracted)
+            anomaly.score_transaction(t, document.extracted, db)
         except FileNotFoundError:
             raise HTTPException(503, "Model files not found in the models folder")
         if t.ae_score is not None:

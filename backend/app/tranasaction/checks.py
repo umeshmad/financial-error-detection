@@ -1,6 +1,7 @@
 from datetime import date
 from decimal import Decimal
 from ..upload.extractor import check_bank_statement,check_invoice,check_register
+from ..upload.fields import check_receipt
 INVOICE_TYPES = ("sales_invoice", "purchase_invoice", "payment_receipt")
 SUPPORTED_TYPES = INVOICE_TYPES + ("bank_statement", "financial_register")
 
@@ -16,6 +17,8 @@ def to_money(number):
     return Decimal(str(round(number,2)))
 
 def run_checks(doc_type,data):
+    if doc_type == "payment_receipt":
+        return check_invoice(data) + check_receipt(data)
     if doc_type in INVOICE_TYPES:
         return check_invoice(data)
     if doc_type == "bank_statement":
@@ -28,10 +31,10 @@ def is_missing(problem):
     return problem["message"].startswith(("Could not", "No "))
 
 def judge(problems, flagged, approved, anomaly=False):
-    if any(not is_missing(p) for p in problems):
-        return "calc_error"
     if approved:
         return "valid"
+    if any(not is_missing(p) for p in problems):
+        return "calc_error"
     if problems or flagged or anomaly:
         return "review"
     return "valid"
@@ -50,15 +53,31 @@ def summarize(doc_type,data,filename):
 
 def breakdown(doc_type, data):
 
-    if doc_type in INVOICE_TYPES:
+    if doc_type == "payment_receipt":
+        before = data.get("balance_before") or 0
+        paid = data.get("amount_received") or 0
+        expected = round(before - paid, 2)
+        stated = data.get("balance_after") or 0
+        label = "Balance before - payment received"
+        parts = {"items": [], "subtotal": before, "tax": 0}
+    elif doc_type in INVOICE_TYPES:
         items = data.get("line_items", [])
-        items_sum = round(sum(i["amount"] or 0 for i in items), 2)
-        subtotal = items_sum if items else (data.get("subtotal") or 0)
-        tax = data.get("tax") or 0
-        expected = round(subtotal + tax, 2)
+        if items:
+            subtotal = round(sum(
+                (i["qty"] * i["unit_price"] if i.get("qty") is not None and i.get("unit_price") is not None else (i.get("amount") or 0))
+                for i in items
+            ), 2)
+        else:
+            subtotal = data.get("subtotal") or 0
+        discount_rate = data.get("discount_rate")
+        discount = round(subtotal * discount_rate, 2) if discount_rate is not None else (data.get("discount") or 0)
+        taxable = round(subtotal - discount, 2)
+        vat_rates = [r for r in (data.get("vat_rates") or []) if r is not None]
+        tax = round(taxable * vat_rates[0], 2) if vat_rates else (data.get("tax") or 0)
+        expected = round(taxable + tax, 2)
         stated = data.get("total") or 0
         label = "Calculated expected total"
-        parts = {"items": items, "subtotal": subtotal, "tax": tax}
+        parts = {"items": items, "subtotal": subtotal, "tax": tax, "discount": discount}
     elif doc_type == "bank_statement":
         rows = data.get("transactions", [])
         credits = round(sum(r["credit"] or 0 for r in rows), 2)
@@ -77,7 +96,9 @@ def breakdown(doc_type, data):
 def override_total(doc_type,data):
     data=dict(data)
 
-    if doc_type in INVOICE_TYPES:
+    if doc_type == "payment_receipt":
+        data["balance_after"]=breakdown(doc_type,data)["expected_total"]
+    elif doc_type in INVOICE_TYPES:
         data["total"]=breakdown(doc_type,data)["expected_total"]
     elif doc_type=="bank_statement":
         balances=[r["balance"] for r in data.get("transactions", []) if r["balance"] is not None]

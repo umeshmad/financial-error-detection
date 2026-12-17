@@ -1,7 +1,8 @@
 import os
+import time
 import uuid
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from sqlalchemy.orm import Session
@@ -48,10 +49,14 @@ def upload(
     os.makedirs(UPLOAD_DIR, exist_ok=True)
     results = []
     for upload_file in files:
+        t_start = time.perf_counter()
+        ts_received = datetime.now(timezone.utc)
         file_bytes = upload_file.file.read()
         # Step 1: read the file with your extractor
         try:
             result = extract_document(file_bytes, upload_file.filename, document_type)
+            t_extract = time.perf_counter()
+            ts_extract = datetime.now(timezone.utc)
         except (OSError, RuntimeError, TypeError, ValueError) as error:
             results.append({
                 "filename": upload_file.filename,
@@ -90,17 +95,23 @@ def upload(
         db.add(document)
         db.flush()
         transaction, problems = make_transaction(db, document)
+        t_validate = time.perf_counter()
+        ts_validate = datetime.now(timezone.utc)
         score_result = None
         scoring_error = None
         try:
-            score_result = score_transaction(transaction, document.extracted)
+            score_result = score_transaction(transaction, document.extracted, db)
             transaction.status = judge(problems, False, False, transaction.anomaly)  # suspicious -> Review
         except (FileNotFoundError, OSError, RuntimeError, ValueError):
             logger.exception("Anomaly scoring failed for uploaded document id %s", document.id)
             scoring_error = "Anomaly scoring failed; the saved transaction needs review."
             if transaction.status == "valid":
                 transaction.status = "review"
+        t_anomaly = time.perf_counter()
+        ts_anomaly = datetime.now(timezone.utc)
         db.commit()
+        t_end = time.perf_counter()
+        ts_end = datetime.now(timezone.utc)
         scoring_status = (
             "complete" if score_result is not None
             else "failed" if scoring_error
@@ -123,12 +134,23 @@ def upload(
                 ),
                 phase("Save transaction", "complete"),
             ],
+            "telemetry": {
+                "total_seconds": round(t_end - t_start, 2),
+                "steps": [
+                    {"label": "1. Document received", "timestamp": ts_received.isoformat(), "duration_seconds": None},
+                    {"label": "2. Content extraction", "timestamp": ts_extract.isoformat(), "duration_seconds": round(t_extract - t_start, 2)},
+                    {"label": "3. Rule-based validation", "timestamp": ts_validate.isoformat(), "duration_seconds": round(t_validate - t_extract, 2)},
+                    {"label": "4. Anomaly analysis completed", "timestamp": ts_anomaly.isoformat(), "duration_seconds": round(t_anomaly - t_validate, 2)},
+                    {"label": "5. Transaction saved", "timestamp": ts_end.isoformat(), "duration_seconds": round(t_end - t_anomaly, 2)},
+                ],
+            },
         }
         if score_result is not None:
             response["scores"] = {
                 "autoencoder": score_result["ae_score"],
                 "lof": score_result["lof_score"],
                 "anomaly": score_result["anomaly"],
+                "signals": score_result["signals"],
             }
         if scoring_error:
             response["error"] = scoring_error

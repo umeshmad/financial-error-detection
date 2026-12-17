@@ -9,6 +9,7 @@ import torch
 from torch import nn
 
 from ml import feature_engineering
+from . import history
 
 
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -33,6 +34,7 @@ DOC_TYPE_MAP = {
     "supplier_invoice": "supplier_invoice",
     "payment_receipt": "payment_receipt",
 }
+STANDARD_VAT_RATE = float(os.getenv("STANDARD_VAT_RATE", "0.18"))
 _preprocessing = None
 _autoencoders = {}
 _lof_models = {}
@@ -127,92 +129,131 @@ def _number(value):
     return float(number) if pd.notna(number) else np.nan
 
 
-def _record_for(doc_type, data):
+def _flag(value):
+    # unknown (None) = 0.0 = "no problem seen", the same default the training script used
+    return float(value) if value is not None else 0.0
+
+
+def _days_between(later, earlier):
+    later = pd.to_datetime(later, errors="coerce")
+    earlier = pd.to_datetime(earlier, errors="coerce")
+    if pd.isna(later) or pd.isna(earlier):
+        return np.nan
+    return float((later - earlier).days)
+
+
+def _record_for(doc_type, data, context=None):
+    # Builds ONE row with the same columns and meaning as the training data (see ml/preprocess.py).
     model_type = model_type_for(doc_type)
     if model_type is None:
         return None
-
     data = data or {}
+    context = context or {}
     date = pd.to_datetime(data.get("date"), errors="coerce")
     record = {
         "doc_type": model_type,
-        "subtotal": np.nan,
-        "tax": np.nan,
-        "total": np.nan,
-        "payment": np.nan,
-        "balance": np.nan,
-        "unit_price": np.nan,
-        "quantity": np.nan,
-        "payment_delay_days": np.nan,
-        "num_line_items": np.nan,
-        "total_gap": 0.0,
-        "line_sum_gap": 0.0,
-        "line_calc_gap": 0.0,
+        "subtotal": np.nan, "tax": np.nan, "total": np.nan, "payment": np.nan, "balance": np.nan,
+        "unit_price": np.nan, "quantity": np.nan, "payment_delay_days": np.nan, "num_line_items": np.nan,
+        "total_gap": 0.0, "line_sum_gap": 0.0, "line_calc_gap": 0.0,
         "days_after_invoice": np.nan,
-        "same_amount_count": np.nan,
-        "supplier_invoice_count": np.nan,
-        "price_ratio": np.nan,
-        "qty_ratio": np.nan,
-        "is_sunday": float(date.weekday() == 6) if pd.notna(date) else np.nan,
-        "po_missing": np.nan,
-        "tax_id_invalid": np.nan,
-        "account_changed": np.nan,
-        "invoice_found": np.nan,
-        "customer_mismatch": np.nan,
-        "is_cash": np.nan,
-        "bad_vat_rate": np.nan,
-        "has_negative": 0.0,
+        "same_amount_count": context.get("same_amount_count", 0.0),
+        "supplier_invoice_count": context.get("supplier_invoice_count", 0.0),
+        "price_ratio": context.get("price_ratio", 0.0),
+        "qty_ratio": context.get("qty_ratio", 0.0),
+        "is_sunday": float(date.weekday() == 6) if pd.notna(date) else 0.0,
+        "po_missing": _flag(data.get("po_missing")),
+        "tax_id_invalid": _flag(data.get("tax_id_invalid")),
+        "account_changed": context.get("account_changed", 0.0),
+        "invoice_found": context.get("invoice_found", 1.0),
+        "customer_mismatch": context.get("customer_mismatch", 0.0),
+        "is_cash": 0.0, "bad_vat_rate": 0.0, "has_negative": 0.0,
     }
-
     if model_type in ("sales_invoice", "supplier_invoice"):
         subtotal = _number(data.get("subtotal"))
         tax = _number(data.get("tax"))
         total = _number(data.get("total"))
-        items = [item for item in data.get("line_items", []) if isinstance(item, dict)]
+        items = [item for item in (data.get("line_items") or []) if isinstance(item, dict)]
         quantities = [_number(item.get("qty")) for item in items]
         prices = [_number(item.get("unit_price")) for item in items]
-        amounts = [_number(item.get("amount")) for item in items]
-
+        nets = [_number(item.get("amount")) for item in items]
+        discounts = [_number(item.get("discount_pct")) for item in items]
+        line_totals = [_number(item.get("line_total")) for item in items]
+        # line amount should equal qty x price x (1 - discount%). No discount printed = 0 %.
+        calc_gaps = [
+            abs(net - qty * price * (1 - (disc if np.isfinite(disc) else 0.0) / 100))
+            for net, qty, price, disc in zip(nets, quantities, prices, discounts)
+            if np.isfinite(net) and np.isfinite(qty) and np.isfinite(price)
+        ]
+        # lines added up (with VAT) should equal the invoice total
+        all_line_totals = bool(items) and all(np.isfinite(value) for value in line_totals)
+        rates = [rate for rate in (data.get("vat_rates") or []) if rate is not None]
         record.update(
-            subtotal=subtotal,
-            tax=tax,
-            total=total,
-            quantity=sum(value for value in quantities if np.isfinite(value))
-            if any(np.isfinite(value) for value in quantities)
-            else np.nan,
-            unit_price=float(np.mean([value for value in prices if np.isfinite(value)]))
-            if any(np.isfinite(value) for value in prices)
-            else np.nan,
+            subtotal=subtotal, tax=tax, total=total,
+            quantity=sum(v for v in quantities if np.isfinite(v)) if any(np.isfinite(v) for v in quantities) else np.nan,
+            unit_price=float(np.mean([v for v in prices if np.isfinite(v)])) if any(np.isfinite(v) for v in prices) else np.nan,
             num_line_items=len(items),
-            total_gap=total - subtotal - tax
-            if np.isfinite(total) and np.isfinite(subtotal) and np.isfinite(tax)
-            else 0.0,
-            line_sum_gap=total - sum(value for value in amounts if np.isfinite(value))
-            if np.isfinite(total)
-            else 0.0,
-            line_calc_gap=max(
-                (
-                    abs(amount - quantity * price)
-                    for amount, quantity, price in zip(amounts, quantities, prices)
-                    if np.isfinite(amount) and np.isfinite(quantity) and np.isfinite(price)
-                ),
-                default=0.0,
-            ),
+            payment_delay_days=_days_between(data.get("due_date"), data.get("date")),
+            total_gap=total - (subtotal + tax) if np.isfinite(total) and np.isfinite(subtotal) and np.isfinite(tax) else 0.0,
+            line_sum_gap=total - sum(line_totals) if np.isfinite(total) and all_line_totals else 0.0,
+            line_calc_gap=max(calc_gaps, default=0.0),
+            bad_vat_rate=float(any(rate != 0 and abs(rate - STANDARD_VAT_RATE) > 0.0005 for rate in rates)),
             has_negative=float(
                 (np.isfinite(total) and total < 0)
-                or any(np.isfinite(value) and value < 0 for value in quantities + amounts)
+                or any(np.isfinite(v) and v < 0 for v in quantities + line_totals)
             ),
         )
     else:
-        payment = _number(data.get("total"))
+        received = _number(data.get("amount_received"))
+        before = _number(data.get("balance_before"))
+        after = _number(data.get("balance_after"))
+        invoice_date = data.get("invoice_date") or context.get("invoice_date")
+        method = str(data.get("payment_method") or "").strip().split(" ")[0]
         record.update(
-            payment=payment,
-            unit_price=payment,
-            quantity=1.0,
-            num_line_items=1.0,
-            has_negative=float(np.isfinite(payment) and payment < 0),
+            subtotal=before, total=before, payment=received, balance=after,
+            unit_price=received, quantity=1.0, num_line_items=1.0,
+            days_after_invoice=_days_between(data.get("date"), invoice_date),
+            is_cash=float(method == "cash"),
+            has_negative=float((np.isfinite(received) and received < 0) or (np.isfinite(before) and before < 0)),
         )
     return record
+
+
+def _signals(record):
+    # plain-English reasons, shown next to the scores
+    found = []
+    if abs(record["total_gap"]) > 0.01:
+        found.append("Total does not equal subtotal + tax")
+    if abs(record["line_sum_gap"]) > 0.01:
+        found.append("Line totals do not add up to the invoice total")
+    if record["line_calc_gap"] > 0.01:
+        found.append("A line amount is not quantity x unit price")
+    if record["is_sunday"]:
+        found.append("Dated on a Sunday")
+    if record["po_missing"]:
+        found.append("Purchase order number missing")
+    if record["tax_id_invalid"]:
+        found.append("Tax ID (TIN / VAT number) missing or malformed")
+    if record["account_changed"]:
+        found.append("Supplier bank account differs from the usual one")
+    if record["invoice_found"] == 0:
+        found.append("No matching sales invoice found for this receipt")
+    if record["customer_mismatch"]:
+        found.append("Customer differs from the invoice customer")
+    if record["same_amount_count"] and record["same_amount_count"] > 0:
+        found.append("Same amount already recorded (possible duplicate)")
+    if record["doc_type"] == "supplier_invoice" and record["supplier_invoice_count"] == 1:
+        found.append("First invoice from this supplier")
+    if record["bad_vat_rate"]:
+        found.append("Unusual VAT rate")
+    if record["price_ratio"] > 1.0:
+        found.append("Unit price far from the item's usual price")
+    if record["qty_ratio"] > 1.0:
+        found.append("Quantity far from the item's usual quantity")
+    if pd.notna(record["days_after_invoice"]) and record["days_after_invoice"] < 0:
+        found.append("Receipt dated before its invoice")
+    if record["has_negative"]:
+        found.append("Negative amount or quantity")
+    return found
 
 
 def _scaled_features(model_type, record):
@@ -232,12 +273,13 @@ def _scaled_features(model_type, record):
     return preprocessing["scaler"].transform(row)
 
 
-def score_transaction(transaction, data):
+def score_transaction(transaction, data, db=None):
     model_type = model_type_for(transaction.doc_type)
     if model_type is None:
         return None
 
-    record = _record_for(transaction.doc_type, data)
+    context = history.build_context(db, transaction.document_id, transaction.doc_type, data) if db is not None else {}
+    record = _record_for(transaction.doc_type, data, context)
     values = _scaled_features(model_type, record)
     autoencoder = _load_autoencoder(model_type)
     if values.shape[1] != autoencoder["config"]["n_in"]:
@@ -266,6 +308,7 @@ def score_transaction(transaction, data):
         "lof_threshold": lof_threshold,
         "anomaly": transaction.anomaly,
         "model_doc_type": model_type,
+        "signals": _signals(record),
     }
 
 

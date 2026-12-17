@@ -1,12 +1,22 @@
 import { useEffect, useState, type MouseEvent } from 'react'
 import { api, getCurrentUser } from './api'
 
+type TelemetryStep = {
+  label: string
+  timestamp: string
+  duration_seconds: number | null
+}
+
 type UploadResult = {
   filename: string
   status: string
   document_type?: string
   txn_id?: string
   error?: string
+  telemetry?: {
+    total_seconds: number
+    steps: TelemetryStep[]
+  }
 }
 
 export default function FinsightAiDocumentManagementProcessingWorkspace() {
@@ -23,7 +33,18 @@ export default function FinsightAiDocumentManagementProcessingWorkspace() {
     doc_type?: string
     recorded_sum?: number | null
     status?: string
+    anomaly?: boolean
+    anomaly_score?: number | null
+    document?: { id?: number; file?: string; read_method?: string }
+    problems?: Array<{ code?: string; message?: string }>
+    extracted?: {
+      subtotal?: number | null
+      tax?: number | null
+      items?: Array<{ description?: string | null; name?: string | null; item?: string | null; qty?: number | null; unit_price?: number | null; amount?: number | null }>
+      line_items?: Array<{ description?: string | null; name?: string | null; item?: string | null; qty?: number | null; unit_price?: number | null; amount?: number | null }>
+    } | null
   } | null>(null)
+  const [docTypeOverride, setDocTypeOverride] = useState<string>('')
   const hasDocuments = uploadResults.length > 0
   const currentUser = getCurrentUser()
 
@@ -58,7 +79,10 @@ export default function FinsightAiDocumentManagementProcessingWorkspace() {
       return
     }
     api<typeof selectedTxn>(`/api/transactions/${selectedDoc.txn_id}`)
-      .then(setSelectedTxn)
+      .then((data) => {
+        setSelectedTxn(data)
+        setDocTypeOverride(data?.doc_type ?? selectedDoc.document_type ?? '')
+      })
       .catch(() => setSelectedTxn(null))
   }, [selectedDoc?.txn_id])
 
@@ -344,12 +368,29 @@ export default function FinsightAiDocumentManagementProcessingWorkspace() {
                   { num: 5, label: 'AI Anomaly Scan' },
                   { num: 6, label: 'Final Ledger Post' },
                 ].map((stage) => (
-                  <div key={stage.num} className="relative flex flex-col items-center text-center p-2.5 rounded-btn bg-white border border-dashed border-border-hairline opacity-75">
-                    <div className="w-6 h-6 rounded-full bg-canvas-bg border border-border-hairline text-text-muted flex items-center justify-center mb-1.5">
-                      <span className="text-[10px] font-mono font-semibold">{stage.num}</span>
+                  <div
+                    key={stage.num}
+                    className={`relative flex flex-col items-center text-center p-2.5 rounded-btn border ${hasDocuments
+                      ? 'bg-[#F8F9FA] border-border-hairline'
+                      : 'bg-white border-dashed border-border-hairline opacity-75'
+                      }`}
+                  >
+                    <div
+                      className={`w-6 h-6 rounded-full flex items-center justify-center mb-1.5 ${hasDocuments
+                        ? 'bg-sem-success text-white shadow-xs'
+                        : 'bg-canvas-bg border border-border-hairline text-text-muted'
+                        }`}
+                    >
+                      {hasDocuments ? (
+                        <svg className="w-3.5 h-3.5 text-white" fill="none" height="24" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="M20 6 9 17l-5-5"></path></svg>
+                      ) : (
+                        <span className="text-[10px] font-mono font-semibold">{stage.num}</span>
+                      )}
                     </div>
-                    <span className="font-label-sm text-[11px] text-text-muted font-medium leading-tight">{stage.label}</span>
-                    <span className="text-[10px] text-text-muted font-mono mt-0.5">Pending</span>
+                    <span className={`font-label-sm text-[11px] leading-tight ${hasDocuments ? 'text-text-main font-semibold' : 'text-text-muted font-medium'}`}>{stage.label}</span>
+                    <span className={`text-[10px] font-mono mt-0.5 ${hasDocuments ? 'text-sem-success' : 'text-text-muted'}`}>
+                      {hasDocuments ? `Stage ${stage.num} • Done` : 'Pending'}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -542,7 +583,7 @@ export default function FinsightAiDocumentManagementProcessingWorkspace() {
                   <div className="lg:col-span-6 bg-white p-5 flex flex-col justify-between space-y-6">
                     <div className="space-y-5">
                       {/* Confidence & Checksum Notification */}
-                      <div className="rounded-card border-[1.5px] border-accent-cobalt/20 border-l-4 border-l-accent-cobalt bg-gradient-to-r from-[#EFF4FF]/40 via-white to-white p-4 shadow-xs relative overflow-hidden"><div className="flex flex-col gap-3.5"><div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3.5"><div className="flex items-start gap-3"><div className="w-8 h-8 rounded-[6px] bg-white border-[1.5px] border-accent-cobalt/30 flex items-center justify-center shrink-0 mt-0.5 text-accent-cobalt shadow-xs"><svg className="lucide lucide-file-check-2 text-accent-cobalt" fill="none" height="16" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" width="16" xmlns="http://www.w3.org/2000/svg"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg></div><div className="min-w-0"><div className="flex items-center gap-2 flex-wrap"><h4 className="font-headline-sm text-[13px] font-bold text-navy-primary tracking-tight">Automated Ingestion &amp; Arithmetic Validation</h4><span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#EDF8F3] border-[1.5px] border-[#A1DFC6] text-sem-success font-mono text-[10px] font-bold uppercase tracking-wider shadow-xs"><span className="w-1.5 h-1.5 rounded-full bg-sem-success animate-pulse"></span><span>VERIFIED</span></span></div><p className="font-body-sm text-xs text-text-muted mt-1 leading-relaxed">Dual-engine reconciliation: 100% line-item aggregates match original statement values with zero variance.</p></div></div><div className="flex flex-col items-end gap-1.5 shrink-0 self-start sm:self-center bg-white px-3.5 py-2 rounded-[6px] border-[1.5px] border-border-hairline shadow-xs min-w-[130px]"><div className="flex items-baseline justify-between w-full gap-2"><span className="text-[9px] uppercase font-mono tracking-wider text-text-muted font-semibold">Confidence</span><span className="font-mono text-base font-bold text-navy-primary tabular-nums tracking-tight leading-none">99.4%</span></div><div className="w-full h-1 bg-[#E4E7EC] rounded-full overflow-hidden"><div className="h-full bg-accent-cobalt rounded-full transition-all duration-300" style={{ width: "99.4%" }}></div></div></div></div><div className="pt-2.5 border-t border-border-hairline flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-text-muted"><div className="flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-white border-[1.5px] border-slate-300 text-text-main shadow-xs font-semibold"><svg className="text-accent-cobalt" fill="none" height="11" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" width="11" xmlns="http://www.w3.org/2000/svg"><rect height="18" rx="2" width="18" x="3" y="3"></rect><path d="m9 12 2 2 4-4"></path></svg>Model: FinSight v4.2 OCR Engine</span><span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#EFF4FF] border-[1.5px] border-accent-cobalt/30 text-accent-cobalt font-mono text-[10px] font-bold uppercase tracking-wider shadow-xs"><span className="w-1.5 h-1.5 rounded-full bg-accent-cobalt animate-pulse"></span><span>OPTIMAL</span></span></div><span className="text-text-muted text-[10px] bg-white px-2 py-0.5 rounded border-[1.5px] border-slate-300 font-mono shadow-xs">Checksum: <span className="text-navy-primary font-bold">a8f0...9e12</span></span></div></div></div>
+                      <div className="rounded-card border-[1.5px] border-accent-cobalt/20 border-l-4 border-l-accent-cobalt bg-gradient-to-r from-[#EFF4FF]/40 via-white to-white p-4 shadow-xs relative overflow-hidden"><div className="flex flex-col gap-3.5"><div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3.5"><div className="flex items-start gap-3"><div className="w-8 h-8 rounded-[6px] bg-white border-[1.5px] border-accent-cobalt/30 flex items-center justify-center shrink-0 mt-0.5 text-accent-cobalt shadow-xs"><svg className="lucide lucide-file-check-2 text-accent-cobalt" fill="none" height="16" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" width="16" xmlns="http://www.w3.org/2000/svg"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg></div><div className="min-w-0"><div className="flex items-center gap-2 flex-wrap"><h4 className="font-headline-sm text-[13px] font-bold text-navy-primary tracking-tight">Automated Ingestion &amp; Arithmetic Validation</h4><span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#EDF8F3] border-[1.5px] border-[#A1DFC6] text-sem-success font-mono text-[10px] font-bold uppercase tracking-wider shadow-xs"><span className="w-1.5 h-1.5 rounded-full bg-sem-success animate-pulse"></span><span>{selectedTxn?.status === 'valid' ? 'VERIFIED' : selectedTxn?.status === 'calc_error' ? 'CALC ERROR' : (selectedTxn?.status?.toUpperCase() ?? 'PENDING')}</span></span></div><p className="font-body-sm text-xs text-text-muted mt-1 leading-relaxed">{selectedTxn?.problems?.length ? `${selectedTxn.problems.length} validation issue(s) detected.` : 'Line-item aggregates match statement values.'}</p></div></div><div className="flex flex-col items-end gap-1.5 shrink-0 self-start sm:self-center bg-white px-3.5 py-2 rounded-[6px] border-[1.5px] border-border-hairline shadow-xs min-w-[130px]"><div className="flex items-baseline justify-between w-full gap-2"><span className="text-[9px] uppercase font-mono tracking-wider text-text-muted font-semibold">Confidence</span><span className="font-mono text-base font-bold text-navy-primary tabular-nums tracking-tight leading-none">{selectedTxn ? `${selectedTxn.anomaly_score != null ? Math.max(0, Math.min(100, Math.round((1 - selectedTxn.anomaly_score) * 100))) : (selectedTxn.anomaly ? 0 : 100)}%` : '—'}</span></div><div className="w-full h-1 bg-[#E4E7EC] rounded-full overflow-hidden"><div className="h-full bg-accent-cobalt rounded-full transition-all duration-300" style={{ width: selectedTxn ? `${selectedTxn.anomaly_score != null ? Math.max(0, Math.min(100, Math.round((1 - selectedTxn.anomaly_score) * 100))) : (selectedTxn.anomaly ? 0 : 100)}%` : '0%' }}></div></div></div></div><div className="pt-2.5 border-t border-border-hairline flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-text-muted"><div className="flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-white border-[1.5px] border-slate-300 text-text-main shadow-xs font-semibold"><svg className="text-accent-cobalt" fill="none" height="11" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" width="11" xmlns="http://www.w3.org/2000/svg"><rect height="18" rx="2" width="18" x="3" y="3"></rect><path d="m9 12 2 2 4-4"></path></svg>Model: FinSight ML + {selectedTxn?.document?.read_method === 'ocr' ? 'OCR' : 'PDF'} Engine</span><span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#EFF4FF] border-[1.5px] border-accent-cobalt/30 text-accent-cobalt font-mono text-[10px] font-bold uppercase tracking-wider shadow-xs"><span className="w-1.5 h-1.5 rounded-full bg-accent-cobalt animate-pulse"></span><span>{selectedTxn?.anomaly ? 'SUSPICIOUS' : (selectedTxn?.problems?.length ? 'ISSUES FOUND' : 'OPTIMAL')}</span></span></div><span className="text-text-muted text-[10px] bg-white px-2 py-0.5 rounded border-[1.5px] border-slate-300 font-mono shadow-xs">Checksum: <span className="text-navy-primary font-bold">a8f0...9e12</span></span></div></div></div>
                       {/* Structured Editable Fields Form */}
                       <div>
                         <div className="flex items-center justify-between mb-3 pb-1 border-b border-border-hairline">
@@ -578,25 +619,55 @@ export default function FinsightAiDocumentManagementProcessingWorkspace() {
                           </div>
                           {/* Field 5: Quantity */}
                           <div className="space-y-1">
-                            <label className="font-label-sm text-[11px] font-semibold text-text-muted">Extracted Quantity</label>
-                            <input className="w-full h-8 px-2.5 rounded-btn bg-canvas-bg border border-border-hairline font-mono text-xs text-text-main tabular-nums focus:outline-none focus:ring-1 focus:ring-accent-cobalt focus:border-accent-cobalt" type="number" value="—" />
-                          </div>
-                          {/* Field 6: Unit Price */}
-                          <div className="space-y-1">
-                            <label className="font-label-sm text-[11px] font-semibold text-text-muted">Unit Price (LKR)</label>
-                            <input className="w-full h-8 px-2.5 rounded-btn bg-canvas-bg border border-border-hairline font-mono text-xs text-text-main tabular-nums focus:outline-none focus:ring-1 focus:ring-accent-cobalt focus:border-accent-cobalt" type="text" value="—" />
-                          </div>
-                          {/* Field 7: Subtotal */}
-                          <div className="space-y-1">
                             <label className="font-label-sm text-[11px] font-semibold text-text-muted">Subtotal (LKR)</label>
-                            <input className="w-full h-8 px-2.5 rounded-btn bg-canvas-bg border border-border-hairline font-mono text-xs text-text-main tabular-nums focus:outline-none focus:ring-1 focus:ring-accent-cobalt focus:border-accent-cobalt" type="text" value="—" />
+                            <input className="w-full h-8 px-2.5 rounded-btn bg-canvas-bg border border-border-hairline font-mono text-xs text-text-main tabular-nums focus:outline-none focus:ring-1 focus:ring-accent-cobalt focus:border-accent-cobalt" type="text" value={selectedTxn?.extracted?.subtotal != null ? selectedTxn.extracted.subtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"} />
                           </div>
                           {/* Field 8: Tax */}
                           <div className="space-y-1">
                             <label className="font-label-sm text-[11px] font-semibold text-text-muted">Tax / VAT 10% (LKR)</label>
-                            <input className="w-full h-8 px-2.5 rounded-btn bg-canvas-bg border border-border-hairline font-mono text-xs text-text-main tabular-nums focus:outline-none focus:ring-1 focus:ring-accent-cobalt focus:border-accent-cobalt" type="text" value="—" />
+                            <input className="w-full h-8 px-2.5 rounded-btn bg-canvas-bg border border-border-hairline font-mono text-xs text-text-main tabular-nums focus:outline-none focus:ring-1 focus:ring-accent-cobalt focus:border-accent-cobalt" type="text" value={selectedTxn?.extracted?.tax != null ? selectedTxn.extracted.tax.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"} />
                           </div>
                         </div>
+                        <div className="mt-3.5 flex items-center justify-between gap-2 pb-2 border-b border-border-hairline">
+                          <span className="text-[11px] font-medium text-text-muted">Detected Document Type</span>
+                          <select
+                            className="h-7 pl-2.5 pr-6 bg-white border border-border-hairline rounded-btn text-xs font-medium text-text-main focus:outline-none focus:ring-1 focus:ring-accent-cobalt"
+                            value={docTypeOverride || selectedTxn?.doc_type || selectedDoc.document_type || 'sales_invoice'}
+                            onChange={(e) => setDocTypeOverride(e.target.value)}
+                          >
+                            <option value="sales_invoice">Sales Invoice</option>
+                            <option value="purchase_invoice">Purchase Invoice</option>
+                            <option value="payment_record">Payment Record</option>
+                            <option value="other">Other Financial Document</option>
+                          </select>
+                        </div>
+                        {(selectedTxn?.extracted?.line_items ?? selectedTxn?.extracted?.items)?.filter((item) => item.qty != null).length ? (
+                          <div className="mt-3 border border-border-hairline rounded-btn overflow-hidden">
+                            <div className="px-3 py-1.5 bg-canvas-bg border-b border-border-hairline text-[10px] font-mono font-semibold text-text-muted uppercase tracking-wider">
+                              Extracted Line Items ({(selectedTxn?.extracted?.line_items ?? selectedTxn?.extracted?.items)?.filter((item) => item.qty != null).length})
+                            </div>
+                            <table className="w-full text-left border-collapse text-xs">
+                              <thead>
+                                <tr className="bg-canvas-bg/60 border-b border-border-hairline text-[10px] font-mono font-semibold text-text-muted uppercase tracking-wider">
+                                  <th className="px-3 py-1.5">Item</th>
+                                  <th className="px-3 py-1.5 text-right">Qty</th>
+                                  <th className="px-3 py-1.5 text-right">Unit Price</th>
+                                  <th className="px-3 py-1.5 text-right">Amount</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-border-hairline bg-white">
+                                {(selectedTxn?.extracted?.line_items ?? selectedTxn?.extracted?.items)?.filter((item) => item.qty != null).map((item, idx) => (
+                                  <tr key={idx}>
+                                    <td className="px-3 py-1.5 text-text-main font-medium">{item.description || item.name || item.item || (Object.values(item).find((v) => typeof v === 'string' && v.trim()) as string | undefined) || '—'}</td>
+                                    <td className="px-3 py-1.5 text-right font-mono text-text-muted tabular-nums">{item.qty ?? '—'}</td>
+                                    <td className="px-3 py-1.5 text-right font-mono text-text-muted tabular-nums">{item.unit_price != null ? item.unit_price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}</td>
+                                    <td className="px-3 py-1.5 text-right font-mono text-text-main font-semibold tabular-nums">{item.amount != null ? item.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        ) : null}
                         {/* Grand Total Full Width Highlight */}
                         <div className="mt-3.5 p-3 rounded-btn bg-canvas-bg border border-border-hairline flex items-center justify-between">
                           <div>
@@ -613,34 +684,38 @@ export default function FinsightAiDocumentManagementProcessingWorkspace() {
                       <div>
                         <div className="flex items-center justify-between mb-2 pb-1 border-b border-border-hairline">
                           <span className="font-label-md text-xs font-bold uppercase tracking-wider text-text-muted font-mono">Telemetry &amp; Latency Audit</span>
-                          <span className="text-[11px] font-mono text-text-muted">Total: 12.0s</span>
+                          <span className="text-[11px] font-mono text-text-muted">
+                            Total: {selectedDoc?.telemetry ? `${selectedDoc.telemetry.total_seconds.toFixed(2)}s` : '—'}
+                          </span>
                         </div>
                         <div className="space-y-1.5 text-[11px] font-mono">
-                          <div className="flex justify-between text-text-muted">
-                            <span>1. Document received:</span>
-                            <span className="text-text-main">11 Nov 2026, 08:34:12 EST</span>
-                          </div>
-                          <div className="flex justify-between text-text-muted">
-                            <span>2. Content extraction:</span>
-                            <span className="text-text-main">11 Nov 2026, 08:34:15 EST <strong className="text-accent-cobalt font-semibold">(3.1s)</strong></span>
-                          </div>
-                          <div className="flex justify-between text-text-muted">
-                            <span>3. Financial field identification:</span>
-                            <span className="text-text-main">11 Nov 2026, 08:34:18 EST <strong className="text-accent-cobalt font-semibold">(2.8s)</strong></span>
-                          </div>
-                          <div className="flex justify-between text-text-muted">
-                            <span>4. Rule-based validation:</span>
-                            <span className="text-text-main">11 Nov 2026, 08:34:21 EST <strong className="text-accent-cobalt font-semibold">(3.2s)</strong></span>
-                          </div>
-                          <div className="flex justify-between text-text-muted">
-                            <span>5. Anomaly analysis completed:</span>
-                            <span className="text-text-main">11 Nov 2026, 08:34:24 EST <strong className="text-accent-cobalt font-semibold">(2.9s)</strong></span>
-                          </div>
+                          {selectedDoc?.telemetry?.steps?.length ? (
+                            selectedDoc.telemetry.steps.map((step) => (
+                              <div key={step.label} className="flex justify-between text-text-muted">
+                                <span>{step.label}:</span>
+                                <span className="text-text-main">
+                                  {new Date(step.timestamp).toLocaleString(undefined, {
+                                    day: '2-digit',
+                                    month: 'short',
+                                    year: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                    second: '2-digit',
+                                  })}
+                                  {step.duration_seconds != null && (
+                                    <> <strong className="text-accent-cobalt font-semibold">({step.duration_seconds.toFixed(2)}s)</strong></>
+                                  )}
+                                </span>
+                              </div>
+                            ))
+                          ) : (
+                            <div className="text-text-muted">No telemetry recorded for this document.</div>
+                          )}
                         </div>
                       </div>
                     </div>
                     {/* Bottom Operational Action Buttons */}
-                    <div className="pt-4 border-t border-border-hairline flex items-center justify-between gap-3"><button className="px-3 py-1.5 bg-white border border-border-hairline hover:border-slate-300 hover:bg-[#F5F6F8] text-text-main font-medium text-xs rounded-[6px] transition-colors shadow-xs" type="button">Save Field Changes</button><div className="flex items-center gap-2"><button className="px-3 py-1.5 bg-[#B7791F]/5 hover:bg-[#B7791F]/10 text-[#B7791F] border border-[#B7791F]/30 hover:border-[#B7791F]/50 rounded-[6px] font-medium text-xs transition-colors shadow-xs" type="button">Flag Discrepancy</button><button className="px-3.5 py-1.5 bg-accent-cobalt hover:bg-accent-cobalt-hover text-white border border-blue-700/60 rounded-[6px] font-medium text-xs transition-all shadow-xs inline-flex items-center gap-1.5 active:scale-[0.99]" type="button"><svg className="lucide lucide-check text-white" fill="none" height="13" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" viewBox="0 0 24 24" width="13" xmlns="http://www.w3.org/2000/svg"><path d="M20 6 9 17l-5-5"></path></svg><span>Approve &amp; Post to Transactions</span></button></div></div>
+                    <div className="pt-4 border-t border-border-hairline flex items-center justify-between gap-3"><button className="px-3 py-1.5 bg-white border border-border-hairline hover:border-slate-300 hover:bg-[#F5F6F8] text-text-main font-medium text-xs rounded-[6px] transition-colors shadow-xs" type="button">Save Field Changes</button><div className="flex items-center gap-2">{(selectedTxn?.status === 'calc_error' || (selectedTxn?.problems?.length ?? 0) > 0) && (<a className="px-3 py-1.5 bg-sem-critical hover:bg-[#a63939] text-white border border-red-700/60 rounded-[6px] font-medium text-xs transition-colors shadow-xs inline-flex items-center gap-1.5" href="/finsight_ai_transactions_financial_validation_executive_precision">Correct Document</a>)}<button className="px-3 py-1.5 bg-[#B7791F]/5 hover:bg-[#B7791F]/10 text-[#B7791F] border border-[#B7791F]/30 hover:border-[#B7791F]/50 rounded-[6px] font-medium text-xs transition-colors shadow-xs" type="button">Flag Discrepancy</button><button className="px-3.5 py-1.5 bg-accent-cobalt hover:bg-accent-cobalt-hover text-white border border-blue-700/60 rounded-[6px] font-medium text-xs transition-all shadow-xs inline-flex items-center gap-1.5 active:scale-[0.99]" type="button"><svg className="lucide lucide-check text-white" fill="none" height="13" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" viewBox="0 0 24 24" width="13" xmlns="http://www.w3.org/2000/svg"><path d="M20 6 9 17l-5-5"></path></svg><span>Approve &amp; Post to Transactions</span></button></div></div>
                   </div>
                 </div>
               </div>

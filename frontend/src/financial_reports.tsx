@@ -14,7 +14,21 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
     recorded_sum: number | null
     status: string
   }>>([])
-  const hasReports = false
+  const [statusFilter, setStatusFilter] = useState<'all' | 'awaiting' | 'approved'>('all')
+  const hasReports = reportRows.length > 0
+  const approvedCount = reportRows.filter((row) => row.status === 'valid').length
+  const awaitingCount = reportRows.filter((row) => row.status !== 'valid').length
+  const totalRecordedSum = reportRows.reduce((sum, row) => sum + (row.recorded_sum ?? 0), 0)
+  const approvedSum = reportRows
+    .filter((row) => row.status === 'valid')
+    .reduce((sum, row) => sum + (row.recorded_sum ?? 0), 0)
+  const deltaAmount = totalRecordedSum - approvedSum
+  const deltaPct = totalRecordedSum > 0 ? ((deltaAmount / totalRecordedSum) * 100).toFixed(2) : '0.00'
+  const filteredRows = reportRows.filter((row) => {
+    if (statusFilter === 'approved') return row.status === 'valid'
+    if (statusFilter === 'awaiting') return row.status !== 'valid'
+    return true
+  })
 
   useEffect(() => {
     api<{ items: typeof reportRows }>('/api/transactions?page=1&page_size=25')
@@ -230,7 +244,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                   </span>
                 </div>
                 <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-[26px] font-bold text-navy-primary tabular-nums font-mono">{hasReports ? 86 : 0}</span>
+                  <span className="text-[26px] font-bold text-navy-primary tabular-nums font-mono">{reportRows.length}</span>
                   <span className="text-[11px] text-slate-500 font-medium">
                     registered
                   </span>
@@ -249,11 +263,11 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-medium bg-slate-100 text-slate-800 border border-slate-200 inline-flex items-center gap-1.5 shrink-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-sem-warning shrink-0"></span>
                     ACTION REQ
-    
+
                   </span>
                 </div>
                 <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-[26px] font-bold text-navy-primary tabular-nums font-mono">0</span>
+                  <span className="text-[26px] font-bold text-navy-primary tabular-nums font-mono">{awaitingCount}</span>
                   <span className="text-[11px] text-slate-500 font-medium">
                     Awaiting Approval
                   </span>
@@ -271,11 +285,11 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                   <span className="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-slate-100 text-slate-700 border border-slate-200 inline-flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span>
                     IN REVIEW
-    
+
                   </span>
                 </div>
                 <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-[26px] font-bold text-navy-primary tabular-nums font-mono">0</span>
+                  <span className="text-[26px] font-bold text-navy-primary tabular-nums font-mono">{awaitingCount}</span>
                   <span className="text-[11px] text-slate-500 font-medium">
                     Under Review
                   </span>
@@ -295,11 +309,11 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                       check
                     </span>
                     FINALIZED
-    
+
                   </span>
                 </div>
                 <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-[26px] font-bold text-navy-primary tabular-nums font-mono">0</span>
+                  <span className="text-[26px] font-bold text-navy-primary tabular-nums font-mono">{approvedCount}</span>
                   <span className="text-[11px] text-slate-500 font-medium">
                     Approved
                   </span>
@@ -319,7 +333,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                   </span>
                 </div>
                 <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-[26px] font-bold text-navy-primary tabular-nums font-mono">0</span>
+                  <span className="text-[26px] font-bold text-navy-primary tabular-nums font-mono">{awaitingCount}</span>
                   <span className="text-[11px] text-slate-500 font-medium">
                     Generated
                   </span>
@@ -340,7 +354,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                     <span className="material-symbols-outlined absolute left-3 text-slate-400 text-lg">
                       search
                     </span>
-                    <input className="w-full h-9 pl-9 pr-3 bg-white rounded-md border border-slate-200 text-navy-primary placeholder:text-slate-400 text-xs focus:outline-none focus:border-accent-cobalt focus:ring-1 focus:ring-accent-cobalt transition-all" placeholder="Search report ID, name, or GL account..." type="text"  />
+                    <input className="w-full h-9 pl-9 pr-3 bg-white rounded-md border border-slate-200 text-navy-primary placeholder:text-slate-400 text-xs focus:outline-none focus:border-accent-cobalt focus:ring-1 focus:ring-accent-cobalt transition-all" placeholder="Search report ID, name, or GL account..." type="text" />
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     <div className="relative">
@@ -385,18 +399,15 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                       </span>
                     </div>
                     <div className="relative">
-                      <select defaultValue="All Statuses" className="w-full h-8 pl-2 pr-6 bg-surface border border-slate-200 rounded-md text-navy-primary font-medium text-[11px] appearance-none focus:outline-none focus:border-accent-cobalt cursor-pointer hover:bg-white transition-colors">
-                        <option>
-                          All Statuses
+                      <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as 'all' | 'awaiting' | 'approved')} className="w-full h-8 pl-2 pr-6 bg-surface border border-slate-200 rounded-md text-navy-primary font-medium text-[11px] appearance-none focus:outline-none focus:border-accent-cobalt cursor-pointer hover:bg-white transition-colors">
+                        <option value="all">
+                          All Statuses ({reportRows.length})
                         </option>
-                        <option>
-                          Awaiting Approval (7)
+                        <option value="awaiting">
+                          Awaiting Approval ({awaitingCount})
                         </option>
-                        <option>
-                          Under Review (12)
-                        </option>
-                        <option>
-                          Approved (67)
+                        <option value="approved">
+                          Approved ({approvedCount})
                         </option>
                       </select>
                       <span className="material-symbols-outlined absolute right-1.5 top-2 text-slate-400 text-[15px] pointer-events-none">
@@ -406,11 +417,11 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                   </div>
                   <div className="flex items-center justify-between pt-1 border-t border-slate-200 text-[11px]">
                     <span className="text-slate-500">
-                      Filtered: 
+                      Filtered:
                       <strong className="text-navy-primary">
-                        1 match
+                        {filteredRows.length} match
                       </strong>
-                       of 86
+                      of {reportRows.length}
                     </span>
                     <div className="flex items-center gap-2">
                       <button className="text-slate-500 hover:text-slate-800 text-[11px] font-medium transition-colors" type="button">
@@ -430,7 +441,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                         Categorized Report Index
                       </span>
                       <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-700">
-                        {reportRows.length} of {reportRows.length}
+                        {filteredRows.length} of {reportRows.length}
                       </span>
                     </div>
                     <span className="text-[10px] font-mono text-slate-400">
@@ -438,15 +449,44 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                     </span>
                   </div>
                   <div className="divide-y divide-slate-200">
-                    {/* ROW 1 (ACTIVE SELECTED) */}
-                    <div className="py-12 px-4 text-center flex flex-col items-center justify-center gap-1.5">
-                      <FileCheck2 className="w-5 h-5 text-slate-400" strokeWidth={1.75} />
-                      <p className="text-xs text-text-muted">No reports yet. Reports are generated once transactions have been reconciled.</p>
-                    </div>
+                    {filteredRows.length === 0 ? (
+                      <div className="py-12 px-4 text-center flex flex-col items-center justify-center gap-1.5">
+                        <FileCheck2 className="w-5 h-5 text-slate-400" strokeWidth={1.75} />
+                        <p className="text-xs text-text-muted">No reports yet. Reports are generated once transactions have been reconciled.</p>
+                      </div>
+                    ) : (
+                      filteredRows.map((row) => (
+                        <div key={row.txn_id} className="px-4 py-3 flex items-center justify-between hover:bg-slate-50 transition-colors">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-xs font-semibold text-accent-cobalt">{row.txn_id}</span>
+                              <span className="text-xs font-medium text-navy-primary truncate">{row.party || '—'}</span>
+                            </div>
+                            <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
+                              <span>{row.doc_type}</span>
+                              <span>•</span>
+                              <span className="font-mono">{row.reference || '—'}</span>
+                              <span>•</span>
+                              <span>{row.date ?? '—'}</span>
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0 ml-4">
+                            <div className="font-mono text-xs font-semibold text-navy-primary">
+                              {row.recorded_sum !== null
+                                ? `LKR ${row.recorded_sum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                : '—'}
+                            </div>
+                            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-sem-success uppercase">
+                              {row.status}
+                            </span>
+                          </div>
+                        </div>
+                      ))
+                    )}
                   </div>
                   <div className="px-4 py-2.5 bg-surface border-t border-slate-200 flex items-center justify-between text-[11px]">
                     <span className="text-slate-500 font-mono">
-                      Showing 1–{reportRows.length} of {reportRows.length}
+                      Showing {filteredRows.length === 0 ? 0 : 1}–{filteredRows.length} of {filteredRows.length}
                     </span>
                     <div className="flex items-center gap-1">
                       <button className="w-6 h-6 rounded border border-slate-200 bg-white text-slate-500 flex items-center justify-center hover:bg-slate-100" type="button">
@@ -553,7 +593,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                         history
                       </span>
                       <span>
-                        Version History 
+                        Version History
                         <span className="ml-1 px-1.5 py-0.2 bg-slate-200 text-slate-700 rounded text-[10px] font-mono">
                           v2.1
                         </span>
@@ -611,7 +651,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                             Transactions
                           </div>
                           <div className="text-[13px] font-bold text-navy-primary font-mono">
-                            125 Total
+                            {reportRows.length} Total
                           </div>
                           <div className="text-[11px] text-sem-success font-medium flex items-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-sem-success shrink-0"></span>
@@ -633,7 +673,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                           <span className="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-slate-100 text-slate-700 border border-slate-200 inline-flex items-center gap-1.5">
                             <span className="w-1.5 h-1.5 rounded-full bg-sem-success shrink-0"></span>
                             BALANCED & RECONCILED
-    
+
                           </span>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-surface rounded-md border border-slate-200">
@@ -642,7 +682,9 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                               Total Recorded (OCR)
                             </span>
                             <span className="text-base font-bold text-navy-primary font-mono block">
-                              —
+                              {totalRecordedSum > 0
+                                ? `LKR ${totalRecordedSum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                : '—'}
                             </span>
                             <span className="text-[10px] text-slate-400 font-mono">
                               Pre-correction baseline
@@ -653,7 +695,9 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                               Audited Corrected Amount
                             </span>
                             <span className="text-base font-bold text-navy-primary font-mono block">
-                              —
+                              {approvedSum > 0
+                                ? `LKR ${approvedSum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                : '—'}
                             </span>
                             <span className="text-[10px] text-slate-500 font-mono">
                               Algorithmic verification
@@ -665,10 +709,12 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                             </span>
                             <div className="flex items-baseline gap-1.5">
                               <span className="text-base font-bold text-slate-900 font-mono block">
-                                —
+                                {totalRecordedSum > 0
+                                  ? `LKR ${deltaAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                  : '—'}
                               </span>
                               <span className="text-[11px] text-slate-600 font-mono font-medium">
-                                (-4.08%)
+                                ({deltaPct}%)
                               </span>
                             </div>
                             <span className="text-[10px] text-slate-400 font-mono">
@@ -680,11 +726,11 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                           <div className="flex items-center gap-4">
                             <span className="flex items-center gap-1.5 text-slate-800 font-medium">
                               <span className="w-1.5 h-1.5 rounded-full bg-slate-700 shrink-0"></span>
-                              18 Items Reconciled
+                              {approvedCount} Items Reconciled
                             </span>
                             <span className="flex items-center gap-1.5 text-slate-500">
                               <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0"></span>
-                              0 Unresolved
+                              {awaitingCount} Unresolved
                             </span>
                           </div>
                           <span className="text-slate-400">
@@ -734,31 +780,31 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                               </th>
                             </tr>
                           </thead>
-                        <tbody className="divide-y divide-border-hairline text-[13px] text-text-main">
-                          {reportRows.length === 0 ? (
-                            <tr>
-                              <td colSpan={7} className="px-4 py-8 text-center text-text-muted">
-                                No transactions available for report preview.
-                              </td>
-                            </tr>
-                          ) : (
-                            reportRows.map((row) => (
-                              <tr key={row.txn_id} className="hover:bg-canvas-bg/60 transition-colors">
-                                <td className="px-4 py-3 font-mono text-xs font-semibold text-accent-cobalt">{row.txn_id}</td>
-                                <td className="px-4 py-3 text-xs text-text-muted">{row.date ?? '—'}</td>
-                                <td className="px-4 py-3 font-medium">{row.party || '—'}</td>
-                                <td className="px-4 py-3 font-mono text-xs text-text-muted">{row.reference || '—'}</td>
-                                <td className="px-4 py-3 text-xs text-text-muted">{row.doc_type}</td>
-                                <td className="px-4 py-3 text-right font-mono text-xs">
-                                  {row.recorded_sum !== null
-                                    ? `LKR ${row.recorded_sum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                                    : '—'}
+                          <tbody className="divide-y divide-border-hairline text-[13px] text-text-main">
+                            {reportRows.length === 0 ? (
+                              <tr>
+                                <td colSpan={7} className="px-4 py-8 text-center text-text-muted">
+                                  No transactions available for report preview.
                                 </td>
-                                <td className="px-4 py-3 text-center text-xs font-medium">{row.status}</td>
                               </tr>
-                            ))
-                          )}
-                        </tbody>
+                            ) : (
+                              reportRows.map((row) => (
+                                <tr key={row.txn_id} className="hover:bg-canvas-bg/60 transition-colors">
+                                  <td className="px-4 py-3 font-mono text-xs font-semibold text-accent-cobalt">{row.txn_id}</td>
+                                  <td className="px-4 py-3 text-xs text-text-muted">{row.date ?? '—'}</td>
+                                  <td className="px-4 py-3 font-medium">{row.party || '—'}</td>
+                                  <td className="px-4 py-3 font-mono text-xs text-text-muted">{row.reference || '—'}</td>
+                                  <td className="px-4 py-3 text-xs text-text-muted">{row.doc_type}</td>
+                                  <td className="px-4 py-3 text-right font-mono text-xs">
+                                    {row.recorded_sum !== null
+                                      ? `LKR ${row.recorded_sum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                      : '—'}
+                                  </td>
+                                  <td className="px-4 py-3 text-center text-xs font-medium">{row.status}</td>
+                                </tr>
+                              ))
+                            )}
+                          </tbody>
                         </table>
                       </div>
                     </div>
@@ -821,19 +867,19 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                             </div>
                             <div className="text-right text-[10px] font-mono text-slate-500 space-y-0.5">
                               <div>
-                                REF: 
+                                REF:
                                 <strong className="text-navy-primary">
                                   —
                                 </strong>
                               </div>
                               <div>
-                                CYCLE: 
+                                CYCLE:
                                 <strong className="text-navy-primary">
                                   NOV 2026
                                 </strong>
                               </div>
                               <div>
-                                SECURITY: 
+                                SECURITY:
                                 <span className="text-sem-critical font-bold">
                                   RESTRICTED
                                 </span>

@@ -9,14 +9,168 @@ type TransactionSummary = {
   calc_error: { count: number; pct: number }
 }
 
+type TransactionRow = {
+  txn_id: string
+  date: string | null
+  party: string | null
+  reference: string | null
+  doc_type: string
+  recorded_sum: number | null
+  status: string
+}
+
+type TransactionDetail = TransactionRow & {
+  flagged?: boolean
+  approved?: boolean
+  document?: { id: number; file: string; read_method: string }
+  extracted?: {
+    subtotal?: number | null
+    tax?: number | null
+    discount?: number | null
+    total?: number | null
+    items?: Array<{ description?: string | null; name?: string | null; item?: string | null; qty?: number | null; unit_price?: number | null; amount?: number | null }>
+    line_items?: Array<{ description?: string | null; name?: string | null; item?: string | null; qty?: number | null; unit_price?: number | null; amount?: number | null }>
+  } | null
+  problems?: Array<{ code?: string; message?: string }>
+  breakdown?: {
+    subtotal?: number | null
+    tax?: number | null
+    discount?: number | null
+    expected_total?: number | null
+    recorded_total?: number | null
+    difference?: number | null
+  } | null
+}
+
+function formatDocType(docType?: string | null) {
+  if (!docType) return '—'
+  return docType
+    .split('_')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ')
+}
+
+function formatStatusBadge(status?: string) {
+  if (status === 'valid') {
+    return (
+      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white text-slate-800 border border-slate-200 shadow-2xs whitespace-nowrap shrink-0">
+        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+        Valid
+      </span>
+    )
+  }
+  if (status === 'calc_error') {
+    return (
+      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white text-slate-800 border border-slate-200 shadow-2xs whitespace-nowrap shrink-0">
+        <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0"></span>
+        Calc Error
+      </span>
+    )
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white text-slate-800 border border-slate-200 shadow-2xs whitespace-nowrap shrink-0">
+      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
+      {status ? status.charAt(0).toUpperCase() + status.slice(1) : 'Review'}
+    </span>
+  )
+}
+
 export default function FinsightAiTransactionsFinancialValidationExecutivePrecision() {
   const [summary, setSummary] = useState<TransactionSummary | null>(null)
+  const [rows, setRows] = useState<TransactionRow[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [pages, setPages] = useState(1)
+  const [pageSize, setPageSize] = useState(25)
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [docTypeFilter, setDocTypeFilter] = useState('all')
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [inspectedId, setInspectedId] = useState<string | null>(null)
+  const [inspectedDetail, setInspectedDetail] = useState<TransactionDetail | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [revalidating, setRevalidating] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
-  useEffect(() => {
+  function loadSummary() {
     api<TransactionSummary>('/api/transactions/summary')
       .then(setSummary)
       .catch((reason) => console.error(reason))
+  }
+
+  function loadTransactions() {
+    setLoading(true)
+    const params = new URLSearchParams({
+      page: String(page),
+      page_size: String(pageSize),
+    })
+    if (search.trim()) params.set('search', search.trim())
+    if (statusFilter !== 'all') params.set('status', statusFilter)
+    if (docTypeFilter !== 'all') params.set('doc_type', docTypeFilter)
+
+    api<{ items: TransactionRow[]; total: number; page: number; pages: number }>(`/api/transactions?${params.toString()}`)
+      .then((data) => {
+        setRows(data.items)
+        setTotal(data.total)
+        setPages(data.pages)
+        if (data.items.length > 0 && (!inspectedId || !data.items.some((r) => r.txn_id === inspectedId))) {
+          setInspectedId(data.items[0].txn_id)
+        } else if (data.items.length === 0) {
+          setInspectedId(null)
+        }
+      })
+      .catch((reason) => console.error(reason))
+      .finally(() => setLoading(false))
+  }
+
+  useEffect(() => {
+    loadSummary()
   }, [])
+
+  useEffect(() => {
+    loadTransactions()
+  }, [page, pageSize, search, statusFilter, docTypeFilter])
+
+  useEffect(() => {
+    if (!inspectedId) {
+      setInspectedDetail(null)
+      return
+    }
+    api<TransactionDetail>(`/api/transactions/${inspectedId}`)
+      .then(setInspectedDetail)
+      .catch(() => setInspectedDetail(null))
+  }, [inspectedId])
+
+  async function handleRevalidate() {
+    const ids = selectedIds.size > 0 ? Array.from(selectedIds) : inspectedId ? [inspectedId] : []
+    if (ids.length === 0) return
+    setRevalidating(true)
+    try {
+      await api('/api/transactions/revalidate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ txn_ids: ids }),
+      })
+      loadSummary()
+      loadTransactions()
+      if (inspectedId) {
+        api<TransactionDetail>(`/api/transactions/${inspectedId}`).then(setInspectedDetail).catch(() => { })
+      }
+    } finally {
+      setRevalidating(false)
+    }
+  }
+
+  const items = inspectedDetail?.extracted?.line_items ?? inspectedDetail?.extracted?.items ?? []
+  const subtotal = inspectedDetail?.breakdown?.subtotal ?? inspectedDetail?.extracted?.subtotal ?? 0
+  const tax = inspectedDetail?.breakdown?.tax ?? inspectedDetail?.extracted?.tax ?? 0
+  const discount = inspectedDetail?.breakdown?.discount ?? inspectedDetail?.extracted?.discount ?? 0
+  const expectedTotal = inspectedDetail?.breakdown?.expected_total ?? (subtotal + tax - discount)
+  const recordedTotal = inspectedDetail?.recorded_sum ?? inspectedDetail?.breakdown?.recorded_total ?? 0
+  const diff = recordedTotal - expectedTotal
+  const hasDiff = Math.abs(diff) > 0.01
+  const variancePct = expectedTotal > 0 ? ((diff / expectedTotal) * 100).toFixed(2) : null
+  const fmt = (n: number) => 'LKR ' + n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
   return (
     <div className="theme-dashboard bg-canvas-bg font-sans text-text-main antialiased selection:bg-accent-cobalt selection:text-white">
@@ -84,9 +238,9 @@ export default function FinsightAiTransactionsFinancialValidationExecutivePrecis
           </div>
           <div className="flex items-center gap-2.5 mb-3 p-2 rounded-md bg-[#1E293F] border border-white/5">
             <div className="w-7 h-7 rounded-full bg-accent-cobalt flex items-center justify-center shrink-0 text-white font-semibold text-[11px]">
-              
-        AM
-      
+
+              AM
+
             </div>
             <div className="min-w-0 flex-1">
               <span className="text-xs font-medium text-white block truncate leading-tight">
@@ -153,9 +307,9 @@ export default function FinsightAiTransactionsFinancialValidationExecutivePrecis
             {/* User Profile Avatar (AM - Alex Morgan, Finance Administrator) */}
             <div className="flex items-center gap-2.5 cursor-pointer group p-1 pr-2 rounded-md hover:bg-canvas-bg transition-colors">
               <div className="w-7 h-7 rounded-full bg-accent-cobalt text-white flex items-center justify-center text-[11px] font-semibold">
-                
-          AM
-        
+
+                AM
+
               </div>
               <div className="hidden md:flex flex-col text-left">
                 <span className="text-xs font-semibold text-text-main leading-tight">
@@ -192,9 +346,9 @@ export default function FinsightAiTransactionsFinancialValidationExecutivePrecis
                     Transactions & Financial Validation
                   </h1>
                   <p className="text-body-md font-body-md text-on-surface-variant mt-0.5">
-                    
-          Inspect extracted financial records, verify calculations, and manage validation issues.
-        
+
+                    Inspect extracted financial records, verify calculations, and manage validation issues.
+
                   </p>
                 </div>
                 {/* Header Secondary Buttons */}
@@ -306,15 +460,15 @@ export default function FinsightAiTransactionsFinancialValidationExecutivePrecis
                     <div className="flex items-center gap-5">
                       <span className="flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full bg-sem-success shrink-0"></span>
-                         Valid 95.3%
+                        Valid 95.3%
                       </span>
                       <span className="flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full bg-sem-warning shrink-0"></span>
-                         Review 3.0%
+                        Review 3.0%
                       </span>
                       <span className="flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full bg-sem-critical shrink-0"></span>
-                         Calc Error 1.7%
+                        Calc Error 1.7%
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5 font-mono text-[11px] text-text-muted bg-white px-2.5 py-1 rounded border-[1.5px] border-slate-300 shadow-xs">
@@ -337,37 +491,56 @@ export default function FinsightAiTransactionsFinancialValidationExecutivePrecis
                       <span className="material-symbols-outlined text-lg text-text-muted absolute left-3 pointer-events-none">
                         search
                       </span>
-                      <input className="w-full h-9 pl-9 pr-3 rounded bg-canvas-bg border border-border-hairline text-text-main placeholder:text-text-muted text-[13px] focus:outline-none focus:bg-white focus:border-accent-cobalt transition-colors" placeholder="Search TXN ID, supplier, invoice..." type="text" defaultValue="Alpha Traders" />
+                      <input
+                        className="w-full h-9 pl-9 pr-3 rounded bg-canvas-bg border border-border-hairline text-text-main placeholder:text-text-muted text-[13px] focus:outline-none focus:bg-white focus:border-accent-cobalt transition-colors"
+                        placeholder="Search TXN ID, supplier, invoice..."
+                        type="text"
+                        value={search}
+                        onChange={(e) => {
+                          setSearch(e.target.value)
+                          setPage(1)
+                        }}
+                      />
                     </div>
                     <div className="flex items-center flex-wrap gap-2">
-                      <button className="h-9 px-3 rounded bg-canvas-bg border border-border-hairline text-text-main text-[13px] flex items-center gap-2 hover:bg-surface-container transition-colors" type="button">
-                        <span className="material-symbols-outlined text-base text-text-muted">
-                          calendar_today
-                        </span>
-                        <span className="truncate">
-                          01 Nov – 11 Nov
-                        </span>
-                        <span className="material-symbols-outlined text-base text-text-muted">
-                          expand_more
-                        </span>
-                      </button>
-                      <button className="h-9 px-3 rounded bg-canvas-bg border border-border-hairline text-text-main text-[13px] flex items-center gap-2 hover:bg-surface-container transition-colors" type="button">
-                        <span>
-                          Status: All
-                        </span>
-                        <span className="material-symbols-outlined text-base text-text-muted">
-                          expand_more
-                        </span>
-                      </button>
-                      <button className="h-9 px-3 rounded bg-canvas-bg border border-border-hairline text-text-main text-[13px] flex items-center gap-2 hover:bg-surface-container transition-colors" type="button">
-                        <span>
-                          Type: All
-                        </span>
-                        <span className="material-symbols-outlined text-base text-text-muted">
-                          expand_more
-                        </span>
-                      </button>
-                      <button className="h-9 px-3 text-text-muted hover:text-text-main text-[13px] font-medium transition-colors" type="button">
+                      <select
+                        className="h-9 px-3 rounded bg-canvas-bg border border-border-hairline text-text-main text-[13px] hover:bg-surface-container transition-colors focus:outline-none"
+                        value={statusFilter}
+                        onChange={(e) => {
+                          setStatusFilter(e.target.value)
+                          setPage(1)
+                        }}
+                      >
+                        <option value="all">Status: All</option>
+                        <option value="valid">Status: Valid</option>
+                        <option value="review">Status: Review</option>
+                        <option value="calc_error">Status: Calc Error</option>
+                      </select>
+                      <select
+                        className="h-9 px-3 rounded bg-canvas-bg border border-border-hairline text-text-main text-[13px] hover:bg-surface-container transition-colors focus:outline-none"
+                        value={docTypeFilter}
+                        onChange={(e) => {
+                          setDocTypeFilter(e.target.value)
+                          setPage(1)
+                        }}
+                      >
+                        <option value="all">Type: All</option>
+                        <option value="sales_invoice">Sales Invoice</option>
+                        <option value="purchase_invoice">Purchase Invoice</option>
+                        <option value="service_invoice">Service Invoice</option>
+                        <option value="receipt">Receipt</option>
+                        <option value="bank_statement">Bank Statement</option>
+                      </select>
+                      <button
+                        className="h-9 px-3 text-text-muted hover:text-text-main text-[13px] font-medium transition-colors"
+                        type="button"
+                        onClick={() => {
+                          setSearch('')
+                          setStatusFilter('all')
+                          setDocTypeFilter('all')
+                          setPage(1)
+                        }}
+                      >
                         Reset
                       </button>
                     </div>
@@ -376,28 +549,59 @@ export default function FinsightAiTransactionsFinancialValidationExecutivePrecis
                     <div className="flex items-center gap-2.5">
                       <div className="w-2 h-2 rounded-full bg-accent-cobalt"></div>
                       <span className="text-[13px] font-semibold text-accent-cobalt">
-                        1 of 12,486 selected
+                        {selectedIds.size} of {total.toLocaleString()} selected
                       </span>
-                      <span className="text-slate-400">
-                        •
-                      </span>
-                      <span className="text-xs font-mono text-text-muted">
-                        Inspecting TXN-2026-08421
-                      </span>
+                      {inspectedId && (
+                        <>
+                          <span className="text-slate-400">•</span>
+                          <span className="text-xs font-mono text-text-muted">
+                            Inspecting {inspectedId}
+                          </span>
+                        </>
+                      )}
                     </div>
                     <div className="flex items-center gap-2">
-                      <button className="h-7 px-3 rounded bg-white border border-[#D0E0FD] text-text-main text-xs font-medium hover:bg-canvas-bg transition-colors shadow-xs" type="button">
-                        Export
-                      </button>
-                      <button className="h-7 px-3 rounded bg-white border border-[#D0E0FD] text-text-main text-xs font-medium hover:bg-canvas-bg transition-colors shadow-xs" type="button">
-                        Mark Review
-                      </button>
-                      <button className="h-7 px-3 rounded bg-accent-cobalt text-white text-xs font-medium hover:bg-accent-cobalt-hover transition-colors shadow-xs flex items-center gap-1" type="button">
+                      <button
+                        className="h-7 px-3 rounded bg-accent-cobalt text-white text-xs font-medium hover:bg-accent-cobalt-hover transition-colors shadow-xs flex items-center gap-1 disabled:opacity-50"
+                        type="button"
+                        disabled={revalidating || (selectedIds.size === 0 && !inspectedId)}
+                        onClick={handleRevalidate}
+                      >
                         <span className="material-symbols-outlined text-sm">
                           refresh
                         </span>
                         <span>
-                          Re-validate
+                          {revalidating ? 'Re-validating...' : 'Re-validate'}
+                        </span>
+                      </button>
+                      <button
+                        className="h-7 px-3 rounded bg-sem-critical text-white text-xs font-medium hover:opacity-90 transition-colors shadow-xs flex items-center gap-1 disabled:opacity-50"
+                        type="button"
+                        disabled={deleting || (selectedIds.size === 0 && !inspectedId)}
+                        onClick={async () => {
+                          const ids = selectedIds.size > 0 ? Array.from(selectedIds) : (inspectedId ? [inspectedId] : [])
+                          if (ids.length === 0) return
+                          setDeleting(true)
+                          try {
+                            await api('/api/transactions/delete', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ txn_ids: ids }),
+                            })
+                            setSelectedIds(new Set())
+                            if (inspectedId && ids.includes(inspectedId)) setInspectedId(null)
+                            loadSummary()
+                            loadTransactions()
+                          } finally {
+                            setDeleting(false)
+                          }
+                        }}
+                      >
+                        <span className="material-symbols-outlined text-sm">
+                          delete
+                        </span>
+                        <span>
+                          {deleting ? 'Deleting...' : 'Delete'}
                         </span>
                       </button>
                     </div>
@@ -435,308 +639,122 @@ export default function FinsightAiTransactionsFinancialValidationExecutivePrecis
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-border-hairline text-[13px] text-text-main">
-                          <tr className="bg-[#F4F7FE] border-l-4 border-l-accent-cobalt hover:bg-[#EEF3FD] transition-colors cursor-pointer" data-click-action="selectRow('TXN-2026-08421')">
-                            <td className="px-4 py-3.5 text-center">
-                              <input defaultChecked className="rounded w-3.5 h-3.5 text-accent-cobalt accent-accent-cobalt cursor-pointer" type="checkbox" />
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-[13px] font-semibold text-accent-cobalt">
-                              TXN-2026-08421
-                            </td>
-                            <td className="px-4 py-3.5 text-text-muted text-xs">
-                              10 Nov 2026
-                            </td>
-                            <td className="px-4 py-3.5 font-medium text-text-main">
-                              Alpha Traders
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-xs text-text-muted">
-                              INV-00125
-                            </td>
-                            <td className="px-4 py-3.5 text-text-muted text-xs">
-                              Purchase Invoice
-                            </td>
-                            <td className="px-4 py-3.5 text-right font-medium tabular-nums text-sem-critical">
-                              LKR 60,000.00
-                            </td>
-                            <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white text-slate-800 border border-slate-200 shadow-2xs whitespace-nowrap shrink-0">
-                                <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0"></span>
-                                Calc Error
-                              </span>
-                            </td>
-                            <td className="px-4 py-3.5 text-right">
-                              <span className="material-symbols-outlined text-lg text-accent-cobalt">
-                                chevron_right
-                              </span>
-                            </td>
-                          </tr>
-                          <tr className="hover:bg-canvas-bg transition-colors cursor-pointer">
-                            <td className="px-4 py-3.5 text-center">
-                              <input className="rounded w-3.5 h-3.5 accent-accent-cobalt cursor-pointer" type="checkbox" />
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-[13px] text-text-main">
-                              TXN-2026-08420
-                            </td>
-                            <td className="px-4 py-3.5 text-text-muted text-xs">
-                              10 Nov 2026
-                            </td>
-                            <td className="px-4 py-3.5 font-medium text-text-main">
-                              Beta Supplies
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-xs text-text-muted">
-                              INV-00124
-                            </td>
-                            <td className="px-4 py-3.5 text-text-muted text-xs">
-                              Sales Invoice
-                            </td>
-                            <td className="px-4 py-3.5 text-right font-medium tabular-nums text-text-main">
-                              LKR 42,500.00
-                            </td>
-                            <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white text-slate-800 border border-slate-200 shadow-2xs whitespace-nowrap shrink-0">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
-                                Valid
-                              </span>
-                            </td>
-                            <td className="px-4 py-3.5 text-right">
-                              <span className="material-symbols-outlined text-lg text-text-muted hover:text-text-main">
-                                more_vert
-                              </span>
-                            </td>
-                          </tr>
-                          <tr className="hover:bg-canvas-bg transition-colors cursor-pointer">
-                            <td className="px-4 py-3.5 text-center">
-                              <input className="rounded w-3.5 h-3.5 accent-accent-cobalt cursor-pointer" type="checkbox" />
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-[13px] text-text-main">
-                              TXN-2026-08419
-                            </td>
-                            <td className="px-4 py-3.5 text-text-muted text-xs">
-                              09 Nov 2026
-                            </td>
-                            <td className="px-4 py-3.5 font-medium text-text-main">
-                              Gamma Distributors
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-xs text-text-muted">
-                              INV-00123
-                            </td>
-                            <td className="px-4 py-3.5 text-text-muted text-xs">
-                              Purchase Invoice
-                            </td>
-                            <td className="px-4 py-3.5 text-right font-medium tabular-nums text-text-main">
-                              LKR 125,000.00
-                            </td>
-                            <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white text-slate-800 border border-slate-200 shadow-2xs whitespace-nowrap shrink-0">
-                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
-                                Review
-                              </span>
-                            </td>
-                            <td className="px-4 py-3.5 text-right">
-                              <span className="material-symbols-outlined text-lg text-text-muted hover:text-text-main">
-                                more_vert
-                              </span>
-                            </td>
-                          </tr>
-                          <tr className="hover:bg-canvas-bg transition-colors cursor-pointer">
-                            <td className="px-4 py-3.5 text-center">
-                              <input className="rounded w-3.5 h-3.5 accent-accent-cobalt cursor-pointer" type="checkbox" />
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-[13px] text-text-main">
-                              TXN-2026-08418
-                            </td>
-                            <td className="px-4 py-3.5 text-text-muted text-xs">
-                              09 Nov 2026
-                            </td>
-                            <td className="px-4 py-3.5 font-medium text-text-main">
-                              Delta Enterprises
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-xs text-text-muted">
-                              INV-00122
-                            </td>
-                            <td className="px-4 py-3.5 text-text-muted text-xs">
-                              Sales Invoice
-                            </td>
-                            <td className="px-4 py-3.5 text-right font-medium tabular-nums text-text-main">
-                              LKR 78,500.00
-                            </td>
-                            <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white text-slate-800 border border-slate-200 shadow-2xs whitespace-nowrap shrink-0">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
-                                Valid
-                              </span>
-                            </td>
-                            <td className="px-4 py-3.5 text-right">
-                              <span className="material-symbols-outlined text-lg text-text-muted hover:text-text-main">
-                                more_vert
-                              </span>
-                            </td>
-                          </tr>
-                          <tr className="hover:bg-canvas-bg transition-colors cursor-pointer">
-                            <td className="px-4 py-3.5 text-center">
-                              <input className="rounded w-3.5 h-3.5 accent-accent-cobalt cursor-pointer" type="checkbox" />
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-[13px] text-text-main">
-                              TXN-2026-08417
-                            </td>
-                            <td className="px-4 py-3.5 text-text-muted text-xs">
-                              08 Nov 2026
-                            </td>
-                            <td className="px-4 py-3.5 font-medium text-text-main">
-                              Omega Traders
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-xs text-text-muted">
-                              INV-00121
-                            </td>
-                            <td className="px-4 py-3.5 text-text-muted text-xs">
-                              Purchase Invoice
-                            </td>
-                            <td className="px-4 py-3.5 text-right font-medium tabular-nums text-sem-critical">
-                              LKR 34,800.00
-                            </td>
-                            <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white text-slate-800 border border-slate-200 shadow-2xs whitespace-nowrap shrink-0">
-                                <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0"></span>
-                                Calc Error
-                              </span>
-                            </td>
-                            <td className="px-4 py-3.5 text-right">
-                              <span className="material-symbols-outlined text-lg text-text-muted hover:text-text-main">
-                                more_vert
-                              </span>
-                            </td>
-                          </tr>
-                          <tr className="hover:bg-canvas-bg transition-colors cursor-pointer">
-                            <td className="px-4 py-3.5 text-center">
-                              <input className="rounded w-3.5 h-3.5 accent-accent-cobalt cursor-pointer" type="checkbox" />
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-[13px] text-text-main">
-                              TXN-2026-08416
-                            </td>
-                            <td className="px-4 py-3.5 text-text-muted text-xs">
-                              08 Nov 2026
-                            </td>
-                            <td className="px-4 py-3.5 font-medium text-text-main">
-                              Apex Logistics
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-xs text-text-muted">
-                              INV-00120
-                            </td>
-                            <td className="px-4 py-3.5 text-text-muted text-xs">
-                              Service Invoice
-                            </td>
-                            <td className="px-4 py-3.5 text-right font-medium tabular-nums text-text-main">
-                              LKR 94,200.00
-                            </td>
-                            <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white text-slate-800 border border-slate-200 shadow-2xs whitespace-nowrap shrink-0">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
-                                Valid
-                              </span>
-                            </td>
-                            <td className="px-4 py-3.5 text-right">
-                              <span className="material-symbols-outlined text-lg text-text-muted hover:text-text-main">
-                                more_vert
-                              </span>
-                            </td>
-                          </tr>
-                          <tr className="hover:bg-canvas-bg transition-colors cursor-pointer">
-                            <td className="px-4 py-3.5 text-center">
-                              <input className="rounded w-3.5 h-3.5 accent-accent-cobalt cursor-pointer" type="checkbox" />
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-[13px] text-text-main">
-                              TXN-2026-08415
-                            </td>
-                            <td className="px-4 py-3.5 text-text-muted text-xs">
-                              07 Nov 2026
-                            </td>
-                            <td className="px-4 py-3.5 font-medium text-text-main">
-                              Zenith Holdings
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-xs text-text-muted">
-                              INV-00119
-                            </td>
-                            <td className="px-4 py-3.5 text-text-muted text-xs">
-                              Purchase Invoice
-                            </td>
-                            <td className="px-4 py-3.5 text-right font-medium tabular-nums text-text-main">
-                              LKR 18,500.00
-                            </td>
-                            <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white text-slate-800 border border-slate-200 shadow-2xs whitespace-nowrap shrink-0">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
-                                Valid
-                              </span>
-                            </td>
-                            <td className="px-4 py-3.5 text-right">
-                              <span className="material-symbols-outlined text-lg text-text-muted hover:text-text-main">
-                                more_vert
-                              </span>
-                            </td>
-                          </tr>
+                          {loading ? (
+                            <tr>
+                              <td colSpan={9} className="px-4 py-8 text-center text-text-muted">Loading transactions...</td>
+                            </tr>
+                          ) : rows.length === 0 ? (
+                            <tr>
+                              <td colSpan={9} className="px-4 py-8 text-center text-text-muted">No transactions found.</td>
+                            </tr>
+                          ) : (
+                            rows.map((row) => {
+                              const isInspected = inspectedId === row.txn_id
+                              const isSelected = selectedIds.has(row.txn_id)
+                              return (
+                                <tr
+                                  key={row.txn_id}
+                                  className={isInspected ? "bg-[#F4F7FE] border-l-4 border-l-accent-cobalt hover:bg-[#EEF3FD] transition-colors cursor-pointer" : "hover:bg-canvas-bg/60 transition-colors cursor-pointer"}
+                                  onClick={() => setInspectedId(row.txn_id)}
+                                >
+                                  <td className="px-4 py-3.5 text-center" onClick={(e) => e.stopPropagation()}>
+                                    <input
+                                      checked={isSelected}
+                                      onChange={(e) => {
+                                        const next = new Set(selectedIds)
+                                        if (e.target.checked) next.add(row.txn_id)
+                                        else next.delete(row.txn_id)
+                                        setSelectedIds(next)
+                                      }}
+                                      className="rounded w-3.5 h-3.5 text-accent-cobalt accent-accent-cobalt cursor-pointer"
+                                      type="checkbox"
+                                    />
+                                  </td>
+                                  <td className="px-4 py-3.5 font-mono text-[13px] font-semibold text-accent-cobalt">
+                                    {row.txn_id}
+                                  </td>
+                                  <td className="px-4 py-3.5 text-text-muted text-xs">
+                                    {row.date ?? "—"}
+                                  </td>
+                                  <td className="px-4 py-3.5 font-medium text-text-main">
+                                    {row.party ?? "—"}
+                                  </td>
+                                  <td className="px-4 py-3.5 font-mono text-xs text-text-muted">
+                                    {row.reference ?? "—"}
+                                  </td>
+                                  <td className="px-4 py-3.5 text-xs text-text-muted">
+                                    {formatDocType(row.doc_type)}
+                                  </td>
+                                  <td className={row.status === "calc_error" ? "px-4 py-3.5 text-right font-mono font-semibold text-sem-critical tabular-nums" : "px-4 py-3.5 text-right font-mono font-medium text-text-main tabular-nums"}>
+                                    {row.recorded_sum != null ? "LKR " + row.recorded_sum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
+                                  </td>
+                                  <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                                    {formatStatusBadge(row.status)}
+                                  </td>
+                                  <td className="px-4 py-3.5 text-right">
+                                    <span className="material-symbols-outlined text-base text-text-muted">
+                                      {isInspected ? "chevron_right" : "more_vert"}
+                                    </span>
+                                  </td>
+                                </tr>
+                              )
+                            })
+                          )}
                         </tbody>
                       </table>
                     </div>
                     <div className="px-5 py-3.5 bg-canvas-bg/60 border-t border-border-hairline flex flex-wrap items-center justify-between gap-3 text-[13px] text-text-muted">
                       <div className="flex items-center gap-2">
                         <span>
-                          Showing 
+                          Showing{' '}
                           <strong className="text-text-main font-semibold">
-                            1
-                          </strong>
-                           to 
+                            {total === 0 ? 0 : (page - 1) * pageSize + 1}
+                          </strong>{' '}
+                          to{' '}
                           <strong className="text-text-main font-semibold">
-                            7
-                          </strong>
-                           of 
+                            {Math.min(page * pageSize, total)}
+                          </strong>{' '}
+                          of{' '}
                           <strong className="text-text-main font-semibold">
-                            12,486
+                            {total.toLocaleString()}
                           </strong>
                         </span>
-                        <span className="text-border-hairline">
-                          |
-                        </span>
+                        <span className="text-border-hairline">|</span>
                         <div className="flex items-center gap-1.5">
-                          <span>
-                            Rows:
-                          </span>
-                          <select defaultValue="25" className="h-7 px-2 bg-white border border-border-hairline text-text-main rounded text-xs focus:outline-none">
-                            <option>
-                              10
-                            </option>
-                            <option>
-                              25
-                            </option>
-                            <option>
-                              50
-                            </option>
+                          <span>Rows:</span>
+                          <select
+                            value={pageSize}
+                            onChange={(e) => {
+                              setPageSize(Number(e.target.value))
+                              setPage(1)
+                            }}
+                            className="h-7 px-2 bg-white border border-border-hairline text-text-main rounded text-xs focus:outline-none"
+                          >
+                            <option value={10}>10</option>
+                            <option value={25}>25</option>
+                            <option value={50}>50</option>
                           </select>
                         </div>
                       </div>
                       <div className="flex items-center gap-1">
-                        <button className="w-8 h-8 rounded flex items-center justify-center text-text-muted hover:text-text-main hover:bg-white border border-transparent hover:border-border-hairline transition-colors disabled:opacity-40" disabled type="button">
-                          <span className="material-symbols-outlined text-base">
-                            chevron_left
-                          </span>
+                        <button
+                          className="w-8 h-8 rounded flex items-center justify-center text-text-muted hover:text-text-main hover:bg-white border border-transparent hover:border-border-hairline transition-colors disabled:opacity-40"
+                          disabled={page <= 1}
+                          type="button"
+                          onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        >
+                          <span className="material-symbols-outlined text-base">chevron_left</span>
                         </button>
-                        <button className="w-8 h-8 rounded bg-accent-cobalt text-white font-medium text-[13px] shadow-xs" type="button">
-                          1
-                        </button>
-                        <button className="w-8 h-8 rounded text-text-muted hover:bg-white hover:text-text-main text-[13px] transition-colors" type="button">
-                          2
-                        </button>
-                        <button className="w-8 h-8 rounded text-text-muted hover:bg-white hover:text-text-main text-[13px] transition-colors" type="button">
-                          3
-                        </button>
-                        <span className="px-1 text-text-muted">
-                          ...
+                        <span className="px-2 text-[13px] font-medium text-text-main">
+                          Page {page} of {pages}
                         </span>
-                        <button className="w-8 h-8 rounded text-text-muted hover:bg-white hover:text-text-main text-[13px] transition-colors" type="button">
-                          1784
-                        </button>
-                        <button className="w-8 h-8 rounded flex items-center justify-center text-text-muted hover:text-text-main hover:bg-white border border-transparent hover:border-border-hairline transition-colors" type="button">
-                          <span className="material-symbols-outlined text-base">
-                            chevron_right
-                          </span>
+                        <button
+                          className="w-8 h-8 rounded flex items-center justify-center text-text-muted hover:text-text-main hover:bg-white border border-transparent hover:border-border-hairline transition-colors disabled:opacity-40"
+                          disabled={page >= pages}
+                          type="button"
+                          onClick={() => setPage((p) => Math.min(pages, p + 1))}
+                        >
+                          <span className="material-symbols-outlined text-base">chevron_right</span>
                         </button>
                       </div>
                     </div>
@@ -745,263 +763,200 @@ export default function FinsightAiTransactionsFinancialValidationExecutivePrecis
                 {/* RIGHT COLUMN: TRANSACTION INSPECTION WORKSPACE (~38% = 4.5/12 cols in XL) */}
                 <div className="xl:col-span-5 flex flex-col gap-4">
                   <div className="bg-white rounded-xl border border-border-hairline shadow-xs overflow-hidden">
-                    <div className="p-5 border-b border-border-hairline flex items-start justify-between gap-4">
-                      <div>
-                        <div className="flex items-center gap-2 mb-1.5">
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white text-slate-800 border border-slate-200 shadow-2xs whitespace-nowrap shrink-0">
-                            <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0"></span>
-                            Calculation Error
-                          </span>
-                          <span className="px-2.5 py-0.5 rounded text-[11px] font-mono font-medium text-slate-700 bg-slate-50 border-[1.5px] border-slate-300">
-                            RULE-DET-104
-                          </span>
-                        </div>
-                        <h2 className="text-lg font-bold text-text-main font-display tracking-tight">
-                          TXN-2026-08421
-                        </h2>
+                    {!inspectedDetail ? (
+                      <div className="p-8 text-center text-text-muted text-sm">
+                        Select a transaction to inspect its details.
                       </div>
-                      <div className="flex items-center gap-1">
-                        <button className="w-8 h-8 rounded-lg flex items-center justify-center text-text-muted hover:text-text-main hover:bg-canvas-bg transition-colors" title="Expand" type="button">
-                          <span className="material-symbols-outlined text-lg">
-                            open_in_full
-                          </span>
-                        </button>
-                        <button className="w-8 h-8 rounded-lg flex items-center justify-center text-text-muted hover:text-text-main hover:bg-canvas-bg transition-colors" title="Dismiss" type="button">
-                          <span className="material-symbols-outlined text-lg">
-                            close
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-                    <div className="p-5 bg-canvas-bg/50 border-b border-border-hairline grid grid-cols-2 gap-4 text-[13px]">
-                      <div>
-                        <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block mb-1">
-                          Supplier
-                        </span>
-                        <p className="font-medium text-text-main">
-                          Alpha Traders
-                        </p>
-                        <span className="text-[11px] font-mono text-text-muted">
-                          TIN: LK-992019481
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block mb-1">
-                          Invoice Reference
-                        </span>
-                        <p className="font-medium font-mono text-text-main">
-                          INV-00125
-                        </p>
-                        <span className="text-[11px] text-text-muted">
-                          Page 1 of 2
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block mb-1">
-                          Date
-                        </span>
-                        <p className="font-medium text-text-main">
-                          10 Nov 2026
-                        </p>
-                        <span className="text-[11px] text-text-muted">
-                          14:32 UTC
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block mb-1">
-                          Document Type
-                        </span>
-                        <p className="font-medium text-text-main">
-                          Purchase Invoice
-                        </p>
-                        <span className="text-[11px] text-text-muted">
-                          Standard Rate
-                        </span>
-                      </div>
-                    </div>
-                    <div className="p-5 space-y-4">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-                          Reconciliation Breakdown
-                        </span>
-                        <span className="text-[11px] font-semibold text-slate-800 bg-white border border-slate-200 px-3 py-1 rounded-full shadow-2xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
-                          <span className="w-1.5 h-1.5 rounded-full bg-sem-success shrink-0"></span>
-                          Deterministic 100%
-                        </span>
-                      </div>
-                      <div className="p-4 rounded-lg bg-canvas-bg border border-border-hairline space-y-2 text-[13px]">
-                        <div className="flex items-center justify-between text-text-muted text-xs pb-1 border-b border-border-hairline">
-                          <span className="font-mono">
-                            Item: Standard Hardware Supply
-                          </span>
-                          <span className="font-mono tabular-nums">
-                            Qty 10 × LKR 5,000.00
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between pt-1">
-                          <span className="text-text-muted">
-                            Line Items Subtotal (10 units)
-                          </span>
-                          <span className="font-mono tabular-nums text-text-main font-medium">
-                            LKR 50,000.00
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-text-muted">
-                            Statutory Tax (VAT 10.0%)
-                          </span>
-                          <span className="font-mono tabular-nums text-text-muted">
-                            + LKR 5,000.00
-                          </span>
-                        </div>
-                        <div className="pt-2 border-t border-border-hairline flex items-center justify-between font-semibold">
-                          <span className="text-text-main">
-                            Calculated Expected Total
-                          </span>
-                          <span className="font-mono tabular-nums text-accent-cobalt text-[15px]">
-                            LKR 55,000.00
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between text-text-muted">
-                          <span className="text-xs">
-                            Invoice Header Stated Total
-                          </span>
-                          <span className="font-mono tabular-nums text-sem-critical line-through">
-                            LKR 60,000.00
-                          </span>
-                        </div>
-                      </div>
-                      <div className="rounded-lg border border-border-hairline border-l-4 border-l-sem-critical bg-surface-container-low/60 p-4 space-y-3 shadow-xs">
-                        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-border-hairline">
-                          <div className="flex items-center gap-2">
-                            <span className="material-symbols-outlined text-lg text-sem-critical">
-                              error
-                            </span>
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-text-main font-mono">
-                              Audit Discrepancy Flag
-                            </span>
-                          </div>
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-slate-200 bg-white text-[11px] font-mono font-semibold text-slate-800 shadow-2xs tabular-nums shrink-0">
-                            <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0"></span>
-                            +9.09% Variance
-                          </span>
-                        </div>
-                        <div className="space-y-1.5">
-                          <div className="flex items-baseline justify-between">
-                            <span className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
-                              Unreconciled Difference
-                            </span>
-                            <span className="font-mono font-bold text-base text-sem-critical tabular-nums">
-                              +LKR 5,000.00
-                            </span>
-                          </div>
-                          <p className="text-xs leading-relaxed text-text-muted">
-                            Invoice header stated total (
-                            <span className="font-mono font-semibold text-text-main">
-                              LKR 60,000.00
-                            </span>
-                            ) exceeds verified line items sum + statutory tax (
-                            <span className="font-mono font-semibold text-text-main">
-                              LKR 55,000.00
-                            </span>
-                            ).
-                          </p>
-                        </div>
-                        <div className="pt-2 border-t border-border-hairline flex items-center justify-between text-[11px] font-mono text-text-muted">
-                          <span>
-                            DET-104: Arithmetic Cross-Validation
-                          </span>
-                          <span>
-                            Zero-rated discounts: 0
-                          </span>
-                        </div>
-                      </div>
-                      <div className="p-3.5 rounded-lg bg-canvas-bg border border-border-hairline flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-accent-cobalt shrink-0 shadow-2xs">
-                            <span className="material-symbols-outlined text-xl">
-                              picture_as_pdf
-                            </span>
-                          </div>
-                          <div className="text-xs">
-                            <span className="font-medium text-text-main font-mono block">
-                              INV-00125.pdf
-                            </span>
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-mono font-medium text-slate-800 bg-white border border-slate-200 mt-1 shadow-2xs whitespace-nowrap shrink-0">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
-                              OCR Confidence: 99.4%
-                            </span>
+                    ) : (
+                      <>
+                        <div className="p-5 border-b border-border-hairline flex items-start justify-between gap-4">
+                          <div>
+                            <div className="flex items-center gap-2 mb-1.5">
+                              {formatStatusBadge(inspectedDetail.status)}
+                              {inspectedDetail.document?.read_method && (
+                                <span className="px-2.5 py-0.5 rounded text-[11px] font-mono font-medium text-slate-700 bg-slate-50 border-[1.5px] border-slate-300">
+                                  {inspectedDetail.document.read_method}
+                                </span>
+                              )}
+                            </div>
+                            <h2 className="text-lg font-bold text-text-main font-display tracking-tight">
+                              {inspectedDetail.txn_id}
+                            </h2>
                           </div>
                         </div>
-                        <button className="text-xs text-accent-cobalt hover:text-accent-cobalt-hover font-semibold flex items-center gap-1 transition-colors" type="button">
-                          <span>
-                            Inspect Document
-                          </span>
-                          <span className="material-symbols-outlined text-[15px]">
-                            launch
-                          </span>
-                        </button>
-                      </div>
-                      <div className="pt-2 space-y-2.5">
-                        <button className="w-full h-10 px-5 rounded-full bg-navy-primary hover:bg-slate-900 text-white text-[13px] font-semibold transition-colors shadow-xs flex items-center justify-center gap-2" type="button">
-                          <span className="material-symbols-outlined text-lg">
-                            check_circle
-                          </span>
-                          <span>
-                            Override & Reconcile to LKR 55,000.00
-                          </span>
-                        </button>
-                        <div className="grid grid-cols-2 gap-2.5">
-                          <button className="h-9 px-4 rounded-full bg-white border border-border-hairline text-text-main text-xs font-medium hover:bg-slate-50 transition-colors shadow-2xs flex items-center justify-center gap-1.5" type="button">
-                            <span className="material-symbols-outlined text-base text-text-muted">
-                              edit
+                        <div className="p-5 bg-canvas-bg/50 border-b border-border-hairline grid grid-cols-2 gap-4 text-[13px]">
+                          <div>
+                            <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block mb-1">
+                              Supplier
                             </span>
-                            <span>
-                              Edit Raw Values
+                            <p className="font-medium text-text-main">
+                              {inspectedDetail.party ?? "—"}
+                            </p>
+                          </div>
+                          <div>
+                            <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block mb-1">
+                              Invoice Reference
                             </span>
-                          </button>
-                          <button className="h-9 px-4 rounded-full bg-white border border-rose-200 text-sem-critical text-xs font-medium hover:bg-rose-50 transition-colors shadow-2xs flex items-center justify-center gap-1.5" type="button">
-                            <span className="material-symbols-outlined text-base">
-                              flag
+                            <p className="font-medium font-mono text-text-main">
+                              {inspectedDetail.reference ?? "—"}
+                            </p>
+                          </div>
+                          <div>
+                            <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block mb-1">
+                              Date
                             </span>
-                            <span>
-                              Flag for Review
+                            <p className="font-medium text-text-main">
+                              {inspectedDetail.date ?? "—"}
+                            </p>
+                          </div>
+                          <div>
+                            <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block mb-1">
+                              Document Type
                             </span>
-                          </button>
+                            <p className="font-medium text-text-main">
+                              {formatDocType(inspectedDetail.doc_type)}
+                            </p>
+                          </div>
                         </div>
-                        <p className="text-center text-[11px] text-text-muted pt-1">
-                          Immutable SHA-256 audit entry logged on override signoff.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="bg-white p-4 rounded-xl border border-border-hairline shadow-xs flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-lg bg-canvas-bg flex items-center justify-center text-accent-cobalt">
-                        <span className="material-symbols-outlined text-xl">
-                          verified
-                        </span>
-                      </div>
-                      <div>
-                        <p className="text-[13px] font-semibold text-text-main">
-                          Inference Reliability Index
-                        </p>
-                        <p className="text-[11px] text-text-muted">
-                          Zero synthetic hallucinations detected
-                        </p>
-                      </div>
-                    </div>
-                    <span className="font-mono text-[13px] font-bold text-accent-cobalt bg-[#F0F5FF] border-[1.5px] border-blue-300 px-2.5 py-1 rounded-md shadow-xs">
-                      99.98%
-                    </span>
+                        <div className="p-5 space-y-4">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                              Reconciliation Breakdown
+                            </span>
+                            <span className="text-[11px] font-semibold text-slate-800 bg-white border border-slate-200 px-3 py-1 rounded-full shadow-2xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                              <span className="w-1.5 h-1.5 rounded-full bg-sem-success shrink-0"></span>
+                              {items.length > 0 ? "Recomputed from line items" : "Deterministic 100%"}
+                            </span>
+                          </div>
+                          <div className="p-4 rounded-lg bg-canvas-bg border border-border-hairline space-y-2 text-[13px]">
+                            {items.filter((it) => it.qty != null || it.amount != null).map((it, idx) => (
+                              <div key={idx} className="flex items-center justify-between text-text-muted text-xs pb-1 border-b border-border-hairline">
+                                <span className="font-mono truncate max-w-[60%]">
+                                  Item: {it.description || it.name || it.item || (Object.values(it).find((v) => typeof v === 'string' && v.trim()) as string | undefined) || "Line Item"}
+                                </span>
+                                <span className="font-mono tabular-nums">
+                                  {it.qty != null && it.unit_price != null
+                                    ? `Qty ${it.qty} × ${fmt(it.unit_price)}`
+                                    : it.amount != null
+                                    ? fmt(it.amount)
+                                    : "—"}
+                                </span>
+                              </div>
+                            ))}
+                            <div className="flex items-center justify-between pt-1">
+                              <span className="text-text-muted">Line Items Subtotal</span>
+                              <span className="font-mono tabular-nums text-text-main font-medium">
+                                {inspectedDetail.extracted?.subtotal != null ? fmt(subtotal) : "—"}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between">
+                              <span className="text-text-muted">Statutory Tax</span>
+                              <span className="font-mono tabular-nums text-text-muted">
+                                {inspectedDetail.extracted?.tax != null ? `+ ${fmt(tax)}` : "—"}
+                              </span>
+                            </div>
+                            {discount > 0 && (
+                              <div className="flex items-center justify-between">
+                                <span className="text-text-muted">Discount</span>
+                                <span className="font-mono tabular-nums text-sem-success">
+                                  - {fmt(discount)}
+                                </span>
+                              </div>
+                            )}
+                            <div className="pt-2 border-t border-border-hairline flex items-center justify-between font-semibold">
+                              <span className="text-text-main">Calculated Expected Total</span>
+                              <span className="font-mono tabular-nums text-accent-cobalt text-[15px]">
+                                {fmt(expectedTotal)}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between text-text-muted">
+                              <span className="text-xs">Invoice Header Stated Total</span>
+                              <span className={hasDiff ? "font-mono tabular-nums text-sem-critical line-through" : "font-mono tabular-nums text-text-main"}>
+                                {fmt(recordedTotal)}
+                              </span>
+                            </div>
+                          </div>
+
+                          {(hasDiff || (inspectedDetail.problems && inspectedDetail.problems.length > 0)) && (
+                            <div className="rounded-lg border border-border-hairline border-l-4 border-l-sem-critical bg-surface-container-low/60 p-4 space-y-3 shadow-xs">
+                              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-border-hairline">
+                                <div className="flex items-center gap-2">
+                                  <span className="material-symbols-outlined text-lg text-sem-critical">error</span>
+                                  <span className="text-[11px] font-bold uppercase tracking-wider text-text-main font-mono">
+                                    Audit Discrepancy Flag
+                                  </span>
+                                </div>
+                                {variancePct && hasDiff && (
+                                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-slate-200 bg-white text-[11px] font-mono font-semibold text-slate-800 shadow-2xs tabular-nums shrink-0">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0"></span>
+                                    {diff > 0 ? `+${variancePct}%` : `${variancePct}%`} Variance
+                                  </span>
+                                )}
+                              </div>
+                              {hasDiff && (
+                                <div className="flex items-baseline justify-between">
+                                  <span className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
+                                    Unreconciled Difference
+                                  </span>
+                                  <span className="font-mono font-bold text-base text-sem-critical tabular-nums">
+                                    {diff > 0 ? `+${fmt(diff)}` : fmt(diff)}
+                                  </span>
+                                </div>
+                              )}
+                              {inspectedDetail.problems && inspectedDetail.problems.length > 0 && (
+                                <ul className="space-y-1 text-xs leading-relaxed text-text-muted">
+                                  {inspectedDetail.problems.map((p, idx) => (
+                                    <li key={idx}>• {p.message ?? p.code ?? "Validation issue"}</li>
+                                  ))}
+                                </ul>
+                              )}
+                            </div>
+                          )}
+
+                          {inspectedDetail.document?.file && (
+                            <div className="p-3.5 rounded-lg bg-canvas-bg border border-border-hairline flex items-center justify-between gap-3">
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-9 h-9 rounded-lg bg-white border border-border-hairline flex items-center justify-center text-accent-cobalt shrink-0">
+                                  <span className="material-symbols-outlined text-lg">description</span>
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="text-xs font-mono font-semibold text-text-main truncate">
+                                    {inspectedDetail.document.file}
+                                  </p>
+                                  <span className="text-[11px] text-text-muted">
+                                    Read method: {inspectedDetail.document.read_method}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {inspectedDetail.status !== "valid" && (
+                            <button
+                              className="w-full h-10 rounded-lg bg-navy-primary hover:bg-navy-subtle text-white text-[13px] font-semibold transition-colors shadow-xs flex items-center justify-center gap-2"
+                              type="button"
+                              onClick={async () => {
+                                await api(`/api/transactions/${inspectedDetail.txn_id}/reconcile`, { method: "POST" })
+                                loadSummary()
+                                loadTransactions()
+                                api<TransactionDetail>(`/api/transactions/${inspectedDetail.txn_id}`).then(setInspectedDetail).catch(() => {})
+                              }}
+                            >
+                              <span className="material-symbols-outlined text-base">check_circle</span>
+                              <span>Override &amp; Reconcile to {fmt(expectedTotal)}</span>
+                            </button>
+                          )}
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
-              </section>
-            </div>
-          </div>
-        </main>
-      </div>
-      {/* INTERACTIVE SCRIPTS */}
-    </div>
+    </section>
+      </div >
+    </div >
+        </main >
+      </div >
+    {/* INTERACTIVE SCRIPTS */ }
+    </div >
   )
 }

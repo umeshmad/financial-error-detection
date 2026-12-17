@@ -46,14 +46,35 @@ def to_row(t):
 
 def to_detail(db, t):
     document = db.get(models.Document, t.document_id)
+    anomaly_score = None
+    if t.ae_score is not None or t.lof_score is not None:
+        from . import anomaly
+        ratios = []
+        if t.ae_score is not None:
+            ae_thresh = anomaly.threshold_for(t.doc_type, "autoencoder") or 1.0
+            ratios.append(float(t.ae_score) / float(ae_thresh))
+        if t.lof_score is not None:
+            lof_thresh = anomaly.threshold_for(t.doc_type, "lof") or 1.0
+            ratios.append(float(t.lof_score) / float(lof_thresh))
+        ratio = sum(ratios) / len(ratios)
+        conf = max(5, min(99, round(100 / (1 + ratio)))) if t.anomaly else max(70, min(99, round(100 - ratio * 25)))
+        anomaly_score = round(1.0 - conf / 100.0, 4)
     return {**to_row(t), "flagged": t.flagged, "approved": t.approved,
+            "anomaly": bool(t.anomaly),
+            "anomaly_score": anomaly_score,
             "document": {"id": document.id, "file": document.filename, "read_method": document.read_method},
+            "extracted": document.extracted,
             "problems": run_checks(t.doc_type, document.extracted),
             "breakdown": breakdown(t.doc_type, document.extracted)}
 
 @router.get("/summary")
 def summery(db:Session=Depends(get_db)):
-    counts=dict(db.execute(select(models.Transaction.status,func.count()).group_by(models.Transaction.status)).all())
+    T = models.Transaction
+    latest_ids = (
+        select(func.max(T.id))
+        .group_by(T.party, T.reference, T.txn_date, T.doc_type, T.recorded_sum)
+    )
+    counts=dict(db.execute(select(T.status,func.count()).where(T.id.in_(latest_ids)).group_by(T.status)).all())
     total=sum(counts.values())
     def part(name):
         n=counts.get(name,0)
@@ -67,7 +88,11 @@ def list_transactions(search:Optional[str]=None,status:Optional[str]=None,doc_ty
                       page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100),
                       db:Session=Depends(get_db)):
     T = models.Transaction
-    query = select(T)
+    latest_ids = (
+        select(func.max(T.id))
+        .group_by(T.party, T.reference, T.txn_date, T.doc_type, T.recorded_sum)
+    )
+    query = select(T).where(T.id.in_(latest_ids))
     if search:
         like = f"%{search}%"
         query = query.where(or_(T.party.like(like), T.txn_id.like(like), T.reference.like(like)))
@@ -95,6 +120,16 @@ def revalidate(body: IdsBody, db: Session = Depends(get_db), user: models.User =
         write_audit(db, txn_id, "revalidate", user.email, before, snapshot(t))
     db.commit()
     return {"checked": len(body.txn_ids)}
+
+@router.post("/delete")
+def delete_transactions(body: IdsBody, db: Session = Depends(get_db), user: models.User = Depends(get_current_user)):
+    deleted = 0
+    for txn_id in body.txn_ids:
+        t = get_or_404(db, txn_id)
+        db.delete(t)
+        deleted += 1
+    db.commit()
+    return {"deleted": deleted}
 
 @router.get("/{txn_id}")
 def get_transaction(txn_id: str, db: Session = Depends(get_db)):
