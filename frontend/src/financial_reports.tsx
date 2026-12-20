@@ -15,6 +15,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
     status: string
   }>>([])
   const [statusFilter, setStatusFilter] = useState<'all' | 'awaiting' | 'approved'>('all')
+  const [selectedTxnId, setSelectedTxnId] = useState<string | null>(null)
   const hasReports = reportRows.length > 0
   const approvedCount = reportRows.filter((row) => row.status === 'valid').length
   const awaitingCount = reportRows.filter((row) => row.status !== 'valid').length
@@ -29,6 +30,25 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
     if (statusFilter === 'awaiting') return row.status !== 'valid'
     return true
   })
+  const selectedReport = reportRows.find((r) => r.txn_id === selectedTxnId) ?? filteredRows[0] ?? reportRows[0] ?? null
+  const [selectedDetail, setSelectedDetail] = useState<{
+    extracted?: {
+      line_items?: Array<{ description?: string; name?: string; qty?: number; unit_price?: number; total?: number }>
+      items?: Array<{ description?: string; name?: string; qty?: number; unit_price?: number; total?: number }>
+      subtotal?: number
+      tax?: number
+      discount?: number
+    }
+  } | null>(null)
+  useEffect(() => {
+    if (!selectedReport?.txn_id) {
+      setSelectedDetail(null)
+      return
+    }
+    api<typeof selectedDetail>(`/api/transactions/${selectedReport.txn_id}`)
+      .then(setSelectedDetail)
+      .catch(() => setSelectedDetail(null))
+  }, [selectedReport?.txn_id])
 
   useEffect(() => {
     api<{ items: typeof reportRows }>('/api/transactions?page=1&page_size=25')
@@ -94,7 +114,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                 Transactions
               </span>
             </a>
-            <a className="flex items-center gap-3 px-3 py-2 rounded-md text-slate-300 hover:text-white hover:bg-white/5 transition-colors text-[13px] font-medium" data-path="anomaly-detection" href="/finsight_ai_anomaly_detection_investigation_executive_pro.html">
+            <a className="flex items-center gap-3 px-3 py-2 rounded-md text-slate-300 hover:text-white hover:bg-white/5 transition-colors text-[13px] font-medium" data-path="anomaly-detection" href="/finsight_ai_anomaly_detection_investigation_executive.html">
               <AlertTriangle className="lucide lucide-alert-triangle w-4 h-4 text-slate-400" aria-hidden="true" strokeWidth={1.75} />
               <span>
                 Anomaly Detection
@@ -273,7 +293,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                   </span>
                 </div>
                 <div className="text-[11px] text-slate-600 font-mono">
-                  {hasReports ? 'LKR 4.28M pending review' : 'No data yet'}
+                  {hasReports ? `LKR ${reportRows.filter((r) => r.status !== 'valid').reduce((s, r) => s + (r.recorded_sum ?? 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} pending review` : 'No data yet'}
                 </div>
               </div>
               {/* Card 3 */}
@@ -295,7 +315,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                   </span>
                 </div>
                 <div className="text-[11px] text-slate-500 font-mono">
-                  4 analysts assigned
+                  {awaitingCount > 0 ? `${awaitingCount} pending sign-off` : 'All caught up'}
                 </div>
               </div>
               {/* Card 4 */}
@@ -455,33 +475,41 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                         <p className="text-xs text-text-muted">No reports yet. Reports are generated once transactions have been reconciled.</p>
                       </div>
                     ) : (
-                      filteredRows.map((row) => (
-                        <div key={row.txn_id} className="px-4 py-3 flex items-center justify-between hover:bg-slate-50 transition-colors">
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono text-xs font-semibold text-accent-cobalt">{row.txn_id}</span>
-                              <span className="text-xs font-medium text-navy-primary truncate">{row.party || '—'}</span>
+                      filteredRows.map((row) => {
+                        const isSelected = selectedReport?.txn_id === row.txn_id
+                        return (
+                          <div
+                            key={row.txn_id}
+                            onClick={() => setSelectedTxnId(row.txn_id)}
+                            className={`px-4 py-3 flex items-center justify-between cursor-pointer transition-colors ${isSelected ? 'bg-accent-cobalt/5 border-l-2 border-l-accent-cobalt' : 'hover:bg-slate-50'
+                              }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono text-xs font-semibold text-accent-cobalt">{row.txn_id}</span>
+                                <span className="text-xs font-medium text-navy-primary truncate">{row.party || '—'}</span>
+                              </div>
+                              <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
+                                <span>{row.doc_type}</span>
+                                <span>•</span>
+                                <span className="font-mono">{row.reference || '—'}</span>
+                                <span>•</span>
+                                <span>{row.date ?? '—'}</span>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
-                              <span>{row.doc_type}</span>
-                              <span>•</span>
-                              <span className="font-mono">{row.reference || '—'}</span>
-                              <span>•</span>
-                              <span>{row.date ?? '—'}</span>
+                            <div className="text-right shrink-0 ml-4">
+                              <div className="font-mono text-xs font-semibold text-navy-primary">
+                                {row.recorded_sum !== null
+                                  ? `LKR ${row.recorded_sum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                  : '—'}
+                              </div>
+                              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-sem-success uppercase">
+                                {row.status}
+                              </span>
                             </div>
                           </div>
-                          <div className="text-right shrink-0 ml-4">
-                            <div className="font-mono text-xs font-semibold text-navy-primary">
-                              {row.recorded_sum !== null
-                                ? `LKR ${row.recorded_sum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                                : '—'}
-                            </div>
-                            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-sem-success uppercase">
-                              {row.status}
-                            </span>
-                          </div>
-                        </div>
-                      ))
+                        )
+                      })
                     )}
                   </div>
                   <div className="px-4 py-2.5 bg-surface border-t border-slate-200 flex items-center justify-between text-[11px]">
@@ -544,30 +572,12 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                           Report Inspection Dossier
                         </h2>
                         <span className="font-mono text-xs font-bold text-accent-cobalt bg-accent-cobalt/10 border border-accent-cobalt/20 px-2 py-0.5 rounded">
-                          —
+                          {selectedReport?.txn_id ?? '—'}
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 mt-0.5">
                         Final reconciliation pending sign-off before official general ledger distribution.
                       </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button className="h-8 px-3 bg-white border border-slate-200 hover:bg-slate-50 text-navy-primary rounded-full font-semibold text-xs flex items-center gap-1.5 transition-colors shadow-sm whitespace-nowrap" type="button">
-                        <span className="material-symbols-outlined text-base text-slate-500">
-                          picture_as_pdf
-                        </span>
-                        <span>
-                          Download PDF
-                        </span>
-                      </button>
-                      <button className="h-8 px-3 bg-white border border-slate-200 hover:bg-slate-50 text-navy-primary rounded-full font-semibold text-xs flex items-center gap-1.5 transition-colors shadow-sm whitespace-nowrap" type="button">
-                        <span className="material-symbols-outlined text-base text-slate-500">
-                          table_view
-                        </span>
-                        <span>
-                          Export Excel
-                        </span>
-                      </button>
                     </div>
                   </div>
                   {/* Tab Navigation Ribbon */}
@@ -611,54 +621,6 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                   <div className="p-5 space-y-5">
                     {/* SECTION B: REPORT METADATA & FINANCIAL RECONCILIATION STRIP */}
                     <div className="space-y-3.5">
-                      {/* Structured Key-Value Quad Strip */}
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                        <div className="p-3 bg-surface border border-slate-200 rounded-md">
-                          <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 mb-1">
-                            Report Period
-                          </div>
-                          <div className="text-[13px] font-bold text-navy-primary">
-                            Last 30 days
-                          </div>
-                          <div className="text-[11px] text-slate-500">
-                            Monthly Consolidated
-                          </div>
-                        </div>
-                        <div className="p-3 bg-surface border border-slate-200 rounded-md">
-                          <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 mb-1">
-                            Generated Date
-                          </div>
-                          <div className="text-[13px] font-bold text-navy-primary">
-                            11 Nov 2026
-                          </div>
-                          <div className="text-[11px] font-mono text-slate-500">
-                            14:32:08 UTC
-                          </div>
-                        </div>
-                        <div className="p-3 bg-surface border border-slate-200 rounded-md">
-                          <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 mb-1">
-                            Engine
-                          </div>
-                          <div className="text-[13px] font-bold text-navy-primary">
-                            FinSight AI
-                          </div>
-                          <div className="text-[11px] font-mono text-accent-cobalt">
-                            v4.2 Engine Pipeline
-                          </div>
-                        </div>
-                        <div className="p-3 bg-surface border border-slate-200 rounded-md">
-                          <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 mb-1">
-                            Transactions
-                          </div>
-                          <div className="text-[13px] font-bold text-navy-primary font-mono">
-                            {reportRows.length} Total
-                          </div>
-                          <div className="text-[11px] text-sem-success font-medium flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-sem-success shrink-0"></span>
-                            100% Ingest Cleared
-                          </div>
-                        </div>
-                      </div>
                       {/* Side-by-Side Reconciliation Comparison Strip */}
                       <div className="border border-slate-200 rounded-lg p-4 bg-white shadow-sm space-y-3">
                         <div className="flex items-center justify-between pb-2 border-b border-slate-200">
@@ -671,9 +633,8 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                             </span>
                           </div>
                           <span className="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-slate-100 text-slate-700 border border-slate-200 inline-flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-sem-success shrink-0"></span>
-                            BALANCED & RECONCILED
-
+                            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${selectedReport?.status === 'valid' ? 'bg-sem-success' : 'bg-sem-warning'}`}></span>
+                            {selectedReport?.status === 'valid' ? 'BALANCED & RECONCILED' : 'PENDING RECONCILIATION'}
                           </span>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-surface rounded-md border border-slate-200">
@@ -682,8 +643,8 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                               Total Recorded (OCR)
                             </span>
                             <span className="text-base font-bold text-navy-primary font-mono block">
-                              {totalRecordedSum > 0
-                                ? `LKR ${totalRecordedSum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                              {selectedReport?.recorded_sum != null
+                                ? `LKR ${selectedReport.recorded_sum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                                 : '—'}
                             </span>
                             <span className="text-[10px] text-slate-400 font-mono">
@@ -695,8 +656,8 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                               Audited Corrected Amount
                             </span>
                             <span className="text-base font-bold text-navy-primary font-mono block">
-                              {approvedSum > 0
-                                ? `LKR ${approvedSum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                              {selectedReport?.status === 'valid' && selectedReport.recorded_sum != null
+                                ? `LKR ${selectedReport.recorded_sum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                                 : '—'}
                             </span>
                             <span className="text-[10px] text-slate-500 font-mono">
@@ -709,12 +670,12 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                             </span>
                             <div className="flex items-baseline gap-1.5">
                               <span className="text-base font-bold text-slate-900 font-mono block">
-                                {totalRecordedSum > 0
-                                  ? `LKR ${deltaAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                {selectedReport?.recorded_sum != null
+                                  ? `LKR ${(selectedReport.status === 'valid' ? 0 : selectedReport.recorded_sum).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                                   : '—'}
                               </span>
                               <span className="text-[11px] text-slate-600 font-mono font-medium">
-                                ({deltaPct}%)
+                                ({selectedReport?.status === 'valid' ? '0.00' : '100.00'}%)
                               </span>
                             </div>
                             <span className="text-[10px] text-slate-400 font-mono">
@@ -737,75 +698,6 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                             Tolerance Band: ±0.000 LKR
                           </span>
                         </div>
-                      </div>
-                    </div>
-                    {/* SECTION C: FORENSIC CORRECTION PROOF & LINE AUDIT */}
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <h3 className="text-[13px] font-bold text-navy-primary flex items-center gap-1.5">
-                            <span className="material-symbols-outlined text-base text-accent-cobalt">
-                              find_in_page
-                            </span>
-                            <span>
-                              Forensic Correction Proof & Line Audit
-                            </span>
-                          </h3>
-                          <p className="text-[11px] text-slate-500">
-                            Itemized differences between raw OCR ingestion and confirmed ledger adjustments.
-                          </p>
-                        </div>
-                        <span className="font-mono text-[11px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                          Displaying 2 of 18 records
-                        </span>
-                      </div>
-                      <div className="border border-slate-200 rounded-lg overflow-hidden bg-white text-xs shadow-sm">
-                        <table className="w-full text-left border-collapse">
-                          <thead>
-                            <tr className="bg-surface border-b border-slate-200 text-slate-500 font-semibold text-[10px] uppercase tracking-wider">
-                              <th className="py-2.5 px-3">
-                                Transaction & Entity
-                              </th>
-                              <th className="py-2.5 px-3 text-right">
-                                Extracted Raw
-                              </th>
-                              <th className="py-2.5 px-3 text-right">
-                                Corrected
-                              </th>
-                              <th className="py-2.5 px-3 text-right">
-                                Variance
-                              </th>
-                              <th className="py-2.5 px-3">
-                                Audit Justification & Reviewer
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-border-hairline text-[13px] text-text-main">
-                            {reportRows.length === 0 ? (
-                              <tr>
-                                <td colSpan={7} className="px-4 py-8 text-center text-text-muted">
-                                  No transactions available for report preview.
-                                </td>
-                              </tr>
-                            ) : (
-                              reportRows.map((row) => (
-                                <tr key={row.txn_id} className="hover:bg-canvas-bg/60 transition-colors">
-                                  <td className="px-4 py-3 font-mono text-xs font-semibold text-accent-cobalt">{row.txn_id}</td>
-                                  <td className="px-4 py-3 text-xs text-text-muted">{row.date ?? '—'}</td>
-                                  <td className="px-4 py-3 font-medium">{row.party || '—'}</td>
-                                  <td className="px-4 py-3 font-mono text-xs text-text-muted">{row.reference || '—'}</td>
-                                  <td className="px-4 py-3 text-xs text-text-muted">{row.doc_type}</td>
-                                  <td className="px-4 py-3 text-right font-mono text-xs">
-                                    {row.recorded_sum !== null
-                                      ? `LKR ${row.recorded_sum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                                      : '—'}
-                                  </td>
-                                  <td className="px-4 py-3 text-center text-xs font-medium">{row.status}</td>
-                                </tr>
-                              ))
-                            )}
-                          </tbody>
-                        </table>
                       </div>
                     </div>
                     {/* SECTION D: OFFICIAL FINANCIAL DOCUMENT RENDER PREVIEW */}
@@ -850,18 +742,18 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                           <div className="border-b-2 border-navy-primary pb-3 flex items-start justify-between">
                             <div>
                               <div className="text-[13px] font-extrabold tracking-tight text-navy-primary uppercase">
-                                APEX FINANCIAL GROUP
+                                {selectedReport?.party || '—'}
                               </div>
-                              <div className="text-[10px] text-slate-500 font-mono tracking-wider">
-                                INSTITUTIONAL CONTROLLER LEDGER • AUDIT DIVISION
+                              <div className="text-[10px] text-slate-500 font-mono tracking-wider uppercase">
+                                {selectedReport?.doc_type ? selectedReport.doc_type.replace(/_/g, ' ') : 'FINANCIAL DOCUMENT'} • {selectedReport?.txn_id ?? '—'}
                               </div>
                               <div className="text-xs font-bold text-accent-cobalt mt-1.5 flex items-center gap-1">
                                 <span>
                                   FINANCIAL VALIDATION REPORT — CORRECTED LEDGER
                                 </span>
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-semibold bg-white border border-slate-200 text-slate-800 shadow-2xs whitespace-nowrap shrink-0">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-sem-success shrink-0"></span>
-                                  AUDITED
+                                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${selectedReport?.status === 'valid' ? 'bg-sem-success' : 'bg-sem-warning'}`}></span>
+                                  {selectedReport?.status?.toUpperCase() ?? '—'}
                                 </span>
                               </div>
                             </div>
@@ -869,20 +761,26 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                               <div>
                                 REF:
                                 <strong className="text-navy-primary">
-                                  —
+                                  {selectedReport?.reference || '—'}
                                 </strong>
                               </div>
                               <div>
-                                CYCLE:
+                                DATE:
                                 <strong className="text-navy-primary">
-                                  NOV 2026
+                                  {selectedReport?.date || '—'}
                                 </strong>
                               </div>
                               <div>
-                                SECURITY:
-                                <span className="text-sem-critical font-bold">
-                                  RESTRICTED
-                                </span>
+                                DUE DATE:
+                                <strong className="text-navy-primary">
+                                  {((selectedDetail?.extracted as Record<string, unknown>)?.due_date as string) || '—'}
+                                </strong>
+                              </div>
+                              <div>
+                                TXN:
+                                <strong className="text-navy-primary">
+                                  {selectedReport?.txn_id || '—'}
+                                </strong>
                               </div>
                             </div>
                           </div>
@@ -894,7 +792,7 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                             <div className="border border-slate-200 rounded-xs overflow-hidden text-[10px]">
                               <div className="grid grid-cols-12 bg-slate-100 p-1.5 font-bold text-slate-600 border-b border-slate-200 font-mono">
                                 <span className="col-span-4">
-                                  CATEGORY
+                                  DESCRIPTION
                                 </span>
                                 <span className="col-span-3 text-right">
                                   RAW BOOKING
@@ -907,60 +805,62 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                                 </span>
                               </div>
                               <div className="divide-y divide-slate-200 font-mono text-[10px]">
-                                <div className="grid grid-cols-12 p-1.5 text-slate-800">
-                                  <span className="col-span-4 font-sans font-medium">
-                                    Direct Supplier Payables
-                                  </span>
-                                  <span className="col-span-3 text-right text-slate-500">
-                                    8,450,000.00
-                                  </span>
-                                  <span className="col-span-3 text-right font-bold text-slate-900">
-                                    8,010,000.00
-                                  </span>
-                                  <span className="col-span-2 text-right text-sem-critical font-semibold">
-                                    -440,000.00
-                                  </span>
-                                </div>
-                                <div className="grid grid-cols-12 p-1.5 text-slate-800">
-                                  <span className="col-span-4 font-sans font-medium">
-                                    Operating Logistics
-                                  </span>
-                                  <span className="col-span-3 text-right text-slate-500">
-                                    3,120,500.00
-                                  </span>
-                                  <span className="col-span-3 text-right font-bold text-slate-900">
-                                    2,955,500.00
-                                  </span>
-                                  <span className="col-span-2 text-right text-sem-critical font-semibold">
-                                    -165,000.00
-                                  </span>
-                                </div>
-                                <div className="grid grid-cols-12 p-1.5 text-slate-800">
-                                  <span className="col-span-4 font-sans font-medium">
-                                    Regulatory Fees & Tariffs
-                                  </span>
-                                  <span className="col-span-3 text-right text-slate-500">
-                                    3,250,000.00
-                                  </span>
-                                  <span className="col-span-3 text-right font-bold text-slate-900">
-                                    3,250,000.00
-                                  </span>
-                                  <span className="col-span-2 text-right text-sem-success font-semibold">
-                                    0.00
-                                  </span>
-                                </div>
+                                {(selectedDetail?.extracted?.line_items ?? selectedDetail?.extracted?.items ?? []).length > 0 ? (
+                                  (selectedDetail?.extracted?.line_items ?? selectedDetail?.extracted?.items ?? []).map((item, idx) => {
+                                    const lineTotal = item.total ?? (item.qty != null && item.unit_price != null ? item.qty * item.unit_price : null)
+                                    return (
+                                      <div key={idx} className="grid grid-cols-12 p-1.5 text-slate-800">
+                                        <span className="col-span-4 font-sans font-medium truncate">
+                                          {((item as Record<string, unknown>).description as string) || ((item as Record<string, unknown>).name as string) || ((item as Record<string, unknown>).item as string) || ((item as Record<string, unknown>).desc as string) || ((item as Record<string, unknown>).label as string) || ((item as Record<string, unknown>).title as string) || (Object.values(item).find((v) => typeof v === 'string' && v.trim().length > 0) as string) || `Item ${idx + 1}`}
+                                        </span>
+                                        <span className="col-span-3 text-right text-slate-500">
+                                          {item.qty != null && item.unit_price != null ? `${item.qty} × ${item.unit_price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'}
+                                        </span>
+                                        <span className="col-span-3 text-right font-bold text-slate-900">
+                                          {lineTotal != null ? lineTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}
+                                        </span>
+                                        <span className="col-span-2 text-right text-sem-success font-semibold">
+                                          {selectedReport?.status ?? '—'}
+                                        </span>
+                                      </div>
+                                    )
+                                  })
+                                ) : (
+                                  <div className="grid grid-cols-12 p-1.5 text-slate-800">
+                                    <span className="col-span-4 font-sans font-medium">
+                                      {selectedReport ? `${selectedReport.party || '—'} (${selectedReport.reference || selectedReport.txn_id})` : 'No report selected'}
+                                    </span>
+                                    <span className="col-span-3 text-right text-slate-500">
+                                      {selectedReport?.recorded_sum != null
+                                        ? selectedReport.recorded_sum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                                        : '—'}
+                                    </span>
+                                    <span className="col-span-3 text-right font-bold text-slate-900">
+                                      {selectedReport?.status === 'valid' && selectedReport.recorded_sum != null
+                                        ? selectedReport.recorded_sum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                                        : 'Pending'}
+                                    </span>
+                                    <span className={`col-span-2 text-right font-semibold ${selectedReport?.status === 'valid' ? 'text-sem-success' : 'text-sem-critical'}`}>
+                                      {selectedReport?.status === 'valid' ? '0.00' : (selectedReport?.recorded_sum != null ? selectedReport.recorded_sum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—')}
+                                    </span>
+                                  </div>
+                                )}
                                 <div className="grid grid-cols-12 p-2 bg-slate-50 font-bold text-slate-900 border-t border-navy-primary">
                                   <span className="col-span-4 uppercase text-[10px]">
-                                    Net Corrected Sum
+                                    Net Corrected Sum ({selectedReport?.txn_id ?? '—'})
                                   </span>
                                   <span className="col-span-3 text-right text-slate-600">
-                                    14,820,500.00
+                                    {selectedReport?.recorded_sum != null
+                                      ? selectedReport.recorded_sum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                                      : '—'}
                                   </span>
                                   <span className="col-span-3 text-right text-accent-cobalt">
-                                    14,215,500.00
+                                    {selectedReport?.status === 'valid' && selectedReport.recorded_sum != null
+                                      ? selectedReport.recorded_sum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                                      : 'Pending'}
                                   </span>
-                                  <span className="col-span-2 text-right text-sem-critical">
-                                    -605,000.00
+                                  <span className={`col-span-2 text-right ${selectedReport?.status === 'valid' ? 'text-sem-success' : 'text-sem-critical'}`}>
+                                    {selectedReport?.status ?? '—'}
                                   </span>
                                 </div>
                               </div>
@@ -981,12 +881,76 @@ export default function FinsightAiCorrectedFinancialReportsExecutiveRedesign() {
                           <span className="font-mono text-[10px] text-slate-400">
                             PDF Version: ISO 19005-1 Compliant
                           </span>
-                          <button className="h-7 px-3 bg-white/10 hover:bg-white/20 text-white text-[11px] font-semibold rounded-full border border-white/20 flex items-center gap-1.5 transition-colors whitespace-nowrap" type="button">
+                          <button
+                            className="h-7 px-3 bg-white/10 hover:bg-white/20 text-white text-[11px] font-semibold rounded-full border border-white/20 flex items-center gap-1.5 transition-colors whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white/10"
+                            disabled={selectedReport?.status !== 'valid'}
+                            onClick={async () => {
+                              if (!selectedReport) return
+                              let items: Array<{ description?: string; name?: string; qty?: number; unit_price?: number; total?: number }> = []
+                              let subtotal: number | null = null
+                              let tax: number | null = null
+                              let discount: number | null = null
+                              try {
+                                const detail = await api<{
+                                  extracted?: {
+                                    line_items?: typeof items
+                                    items?: typeof items
+                                    subtotal?: number
+                                    tax?: number
+                                    discount?: number
+                                  }
+                                }>(`/api/transactions/${selectedReport.txn_id}`)
+                                items = detail.extracted?.line_items ?? detail.extracted?.items ?? []
+                                subtotal = detail.extracted?.subtotal ?? null
+                                tax = detail.extracted?.tax ?? null
+                                discount = detail.extracted?.discount ?? null
+                              } catch {
+                                // fallback to summary fields
+                              }
+                              const win = window.open('', '_blank', 'width=850,height=700')
+                              if (!win) return
+                              const fmt = (n: number | null | undefined) =>
+                                n != null ? `LKR ${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'
+                              const itemRows = items
+                                .map(
+                                  (it, i) => `<tr>
+                                    <td>${i + 1}</td>
+                                    <td>${(it as Record<string, unknown>).description || (it as Record<string, unknown>).name || (it as Record<string, unknown>).item || (it as Record<string, unknown>).desc || (it as Record<string, unknown>).label || Object.values(it).find((v) => typeof v === 'string' && v.trim().length > 0) || `Item ${i + 1}`}</td>
+                                    <td style="text-align:right">${it.qty ?? '—'}</td>
+                                    <td style="text-align:right">${fmt(it.unit_price)}</td>
+                                    <td style="text-align:right">${fmt(it.total ?? (it.qty != null && it.unit_price != null ? it.qty * it.unit_price : null))}</td>
+                                  </tr>`,
+                                )
+                                .join('')
+                              win.document.write(`
+                                <html><head><title>${selectedReport.txn_id} - Corrected Report</title>
+                                <style>body{font-family:system-ui,sans-serif;padding:40px;color:#0f172a}h1{font-size:18px;margin-bottom:4px}p{color:#64748b;font-size:12px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12px}th{background:#f8fafc;text-transform:uppercase;font-size:10px;color:#475569}.totals{margin-top:16px;width:280px;margin-left:auto;font-size:12px}.totals div{display:flex;justify-content:space-between;padding:4px 0}.totals .net{font-weight:700;font-size:14px;border-top:2px solid #0f172a;padding-top:6px;margin-top:4px}</style>
+                                </head><body>
+                                <h1>FINANCIAL VALIDATION REPORT — ${selectedReport.txn_id}</h1>
+                                <p>Entity: ${selectedReport.party || '—'} | Reference: ${selectedReport.reference || '—'} | Date: ${selectedReport.date || '—'} | Due Date: ${((selectedDetail?.extracted as Record<string, unknown>)?.due_date as string) || '—'} | Status: ${selectedReport.status}</p>
+                                ${items.length > 0
+                                  ? `<table><tr><th>#</th><th>Description</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit Price</th><th style="text-align:right">Total</th></tr>${itemRows}</table>`
+                                  : `<p>No line items recorded.</p>`
+                                }
+                                <div class="totals">
+                                  ${subtotal != null ? `<div><span>Subtotal</span><span>${fmt(subtotal)}</span></div>` : ''}
+                                  ${tax != null ? `<div><span>Tax</span><span>${fmt(tax)}</span></div>` : ''}
+                                  ${discount != null ? `<div><span>Discount</span><span>-${fmt(discount)}</span></div>` : ''}
+                                  <div class="net"><span>Total</span><span>${fmt(selectedReport.recorded_sum)}</span></div>
+                                </div>
+                                </body></html>
+                              `)
+                              win.document.close()
+                              win.focus()
+                              win.print()
+                            }}
+                            type="button"
+                          >
                             <span className="material-symbols-outlined text-[15px] text-[#779afe]">
                               download
                             </span>
                             <span>
-                              Download Official Stamp PDF (4.2 MB)
+                              Download Official Stamp PDF
                             </span>
                           </button>
                         </div>

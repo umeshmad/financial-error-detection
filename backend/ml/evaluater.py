@@ -122,8 +122,6 @@ def select_or_threshold(scores, labels, lof_flags, target_fn, max_validation_fp)
         if combined_metrics["fp"] > max_validation_fp:
             continue
 
-        # FIX: only FN ABOVE the target are penalised. The old abs(fn - target)
-        # also punished having FEWER FN than the target and threw recall away.
         objective = (
             max(combined_metrics["fn"] - target_fn, 0),
             combined_metrics["fp"],
@@ -174,7 +172,7 @@ def main():
             "combination on the held-out test split."
         )
     )
-    parser.add_argument("--processed", default="backend/ml/processed_realistic")
+    parser.add_argument("--processed", default="backend/ml/processed_data")
     parser.add_argument(
         "--autoencoder-models",
         default="backend/models/realistic_doc_type_autoencoder",

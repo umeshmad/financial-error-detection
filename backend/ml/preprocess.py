@@ -1,20 +1,3 @@
-"""
-FinSight AI - preprocess for the realistic invoice / receipt data (Autoencoder + LOF, one model per document type).
-
-What changed compared with the old version (everything else is kept the same so the other scripts still load it):
-  1. Arithmetic checks as features: total vs subtotal+VAT, total vs sum of lines, line amount vs qty x price.
-  2. num_line_items counts only real lines, so an invoice with its lines missing gets 0 (not 1).
-  4. Errors are split 50/50 between validation and test, so both have the same error share (clean rows: 70/15/15).
-  5. Features for the errors the old features could not see: Sunday dating, receipt dated before its invoice,
-     receipt for an unknown invoice, receipt customer different from the invoice customer, supplier bank account
-     different from the supplier's usual one, one-off (fake) supplier, repeated amount (duplicate), odd tax ID,
-     missing PO, unit price / quantity far from that item's normal level.
-  6. Payment status (amount_paid, balance_due) is no longer used for invoices (it only exists after payment).
-  7. Missing values are filled with the median of the SAME document type (training rows only).
-
-Leakage rules: the scaler and the medians use clean TRAINING records only. The history features (account mode,
-item price median, duplicate counts, supplier invoice counts) never use the label column.
-"""
 import argparse
 import json
 from pathlib import Path
@@ -109,10 +92,6 @@ def make_group_ids(data):
         raise ValueError("Some rows could not be assigned to a document group.")
     return group_ids
 
-
-# ----------------------------------------------------------------------------------------------
-# context built from the whole file WITHOUT labels (what a real system would know from its books)
-# ----------------------------------------------------------------------------------------------
 def build_context(data):
     ctx = {"sales_invoice": {}, "account_mode": {}, "price_median": {}, "qty_median": {}}
 
@@ -180,7 +159,7 @@ def aggregate_records(data, ctx):
             quantities = numbers(rows, "quantity")
             unit_prices = numbers(rows, "unit_price")
             line_numbers = numbers(rows, "line_no")
-            has_lines = line_numbers.notna()                  # a row with no line_no is an empty placeholder
+            has_lines = line_numbers.notna()               
             subtotal = first_number(rows, "invoice_subtotal")
             tax = first_number(rows, "invoice_vat_total")
             total = first_number(rows, "invoice_total")
@@ -348,7 +327,7 @@ def main():
         default=r"C:\HND AI\Final Project\dataset_output\combined_all_data.csv",
         help="Combined source CSV file.",
     )
-    parser.add_argument("--out", default="backend/ml/processed_realistic")
+    parser.add_argument("--out", default="backend/ml/processed_data")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
         "--drop-error-types",

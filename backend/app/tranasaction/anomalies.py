@@ -36,11 +36,25 @@ def summary(db: Session = Depends(get_db)):
     T = models.Transaction
     latest_ids = (
         select(func.max(T.id))
-        .group_by(T.party, T.reference, T.txn_date, T.doc_type, T.recorded_sum)
+        .where(T.status != "valid")
+        .group_by(T.party, T.reference, T.txn_date, T.doc_type)
     )
-    scanned = db.scalar(select(func.count()).where(T.id.in_(latest_ids), T.ae_score.is_not(None)))
-    flagged = db.scalar(select(func.count()).where(T.id.in_(latest_ids), T.anomaly.is_(True)))
-    return {"scanned": scanned, "flagged": flagged, "flag_rate_pct": round(flagged / scanned * 100, 1) if scanned else 0}
+    scanned = db.scalar(select(func.count()).where(T.id.in_(latest_ids), T.ae_score.is_not(None))) or 0
+    flagged = db.scalar(select(func.count()).where(T.id.in_(latest_ids), T.anomaly.is_(True))) or 0
+    urgent = db.scalar(select(func.count()).where(T.id.in_(latest_ids), T.anomaly.is_(True), T.approved.is_(False))) or 0
+    at_risk = db.scalar(select(func.sum(T.recorded_sum)).where(T.id.in_(latest_ids), T.anomaly.is_(True), T.approved.is_(False))) or 0
+    under_review = db.scalar(select(func.count()).where(T.id.in_(latest_ids), T.anomaly.is_(True), T.status == "review")) or 0
+    resolved = db.scalar(select(func.count()).where(T.id.in_(latest_ids), T.anomaly.is_(True), T.approved.is_(True))) or 0
+    return {
+        "scanned": scanned,
+        "flagged": flagged,
+        "flag_rate_pct": round(flagged / scanned * 100, 1) if scanned else 0,
+        "urgent": urgent,
+        "at_risk": float(at_risk),
+        "under_review": under_review,
+        "resolved": resolved,
+        "cleared_pct": round(resolved / flagged * 100, 1) if flagged else 0,
+    }
 @router.get("")
 def list_anomalies(page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100), db: Session = Depends(get_db)):
     try:
@@ -50,7 +64,8 @@ def list_anomalies(page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, 
     T = models.Transaction
     latest_ids = (
         select(func.max(T.id))
-        .group_by(T.party, T.reference, T.txn_date, T.doc_type, T.recorded_sum)
+        .where(T.status != "valid")
+        .group_by(T.party, T.reference, T.txn_date, T.doc_type)
     )
     query = select(T).where(T.id.in_(latest_ids), T.anomaly.is_(True))
     total = db.scalar(select(func.count()).select_from(query.subquery()))

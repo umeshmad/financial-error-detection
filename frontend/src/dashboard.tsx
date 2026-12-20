@@ -169,6 +169,11 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
     calc_error: 0,
     approved: 0,
     anomalies: 0,
+    avg_amount: null as number | null,
+    parsed_pct: null as number | null,
+    ocr_valid_pct: null as number | null,
+    anomaly_conf: null as number | null,
+    approved_pct: null as number | null,
   })
   const [recentTxns, setRecentTxns] = useState<Array<{
     txn_id: string
@@ -189,7 +194,7 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
       .catch((error) => console.error(error))
   }, [])
 
-  const [chartRange, setChartRange] = useState<'7d' | '30d' | '90d'>('30d')
+  const [chartRange, setChartRange] = useState<'7d' | '30d' | '90d' | 'custom'>('30d')
   const hasData = summary.transactions > 0 || summary.documents > 0 || recentTxns.length > 0
   const totalTxns = summary.transactions
   const validPct = totalTxns > 0 ? ((summary.valid / totalTxns) * 100).toFixed(1) : null
@@ -236,7 +241,7 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                 Transactions
               </span>
             </a>
-            <a className="flex items-center gap-3 px-3 py-2 rounded-md text-slate-300 hover:text-white hover:bg-white/5 transition-colors text-[13px] font-medium" data-path="anomaly-detection" href="/finsight_ai_anomaly_detection_investigation_executive_pro">
+            <a className="flex items-center gap-3 px-3 py-2 rounded-md text-slate-300 hover:text-white hover:bg-white/5 transition-colors text-[13px] font-medium" data-path="anomaly-detection" href="/finsight_ai_anomaly_detection_investigation_executive">
               <AlertTriangle className="lucide lucide-alert-triangle w-4 h-4 text-slate-400" aria-hidden="true" strokeWidth={1.75} />
               <span>
                 Anomaly Detection
@@ -357,18 +362,26 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
                 {/* Period Selector Pill Group */}
                 <div className="flex items-center bg-white border border-border-hairline p-0.5 rounded-full shadow-xs">
-                  <button className="period-tab px-3 py-1.5 rounded-full text-xs font-medium text-text-muted hover:text-text-main transition-colors" data-period="7d" type="button">
-                    Last 7 days
-                  </button>
-                  <button className="period-tab px-3 py-1.5 rounded-full text-xs font-semibold bg-accent-cobalt text-white shadow-xs transition-all" data-period="30d" type="button">
-                    Last 30 days
-                  </button>
-                  <button className="period-tab px-3 py-1.5 rounded-full text-xs font-medium text-text-muted hover:text-text-main transition-colors" data-period="90d" type="button">
-                    Last 3 months
-                  </button>
-                  <button className="period-tab px-3 py-1.5 rounded-full text-xs font-medium text-text-muted hover:text-text-main transition-colors" data-period="custom" type="button">
-                    Custom range
-                  </button>
+                  {([
+                    { key: '7d', label: 'Last 7 days' },
+                    { key: '30d', label: 'Last 30 days' },
+                    { key: '90d', label: 'Last 3 months' },
+                    { key: 'custom', label: 'Custom range' },
+                  ] as const).map(({ key, label }) => (
+                    <button
+                      key={key}
+                      onClick={() => setChartRange(key)}
+                      className={`period-tab px-3 py-1.5 rounded-full text-xs transition-all ${
+                        chartRange === key
+                          ? 'font-semibold bg-accent-cobalt text-white shadow-xs'
+                          : 'font-medium text-text-muted hover:text-text-main'
+                      }`}
+                      data-period={key}
+                      type="button"
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
                 {/* Sync Status Note */}
                 <div className="hidden xl:flex flex-col items-end px-1 text-[11px] text-text-muted">
@@ -385,6 +398,35 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                   className="flex items-center gap-2 px-4 h-9 bg-accent-cobalt hover:bg-accent-cobalt-hover text-white transition-all rounded-full text-[13px] font-medium shadow-xs active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-accent-cobalt"
                   disabled={!hasData}
                   id="btn-export"
+                  onClick={() => {
+                    const rows = [
+                      ['Metric', 'Value'],
+                      ['Transactions Analyzed', String(summary.transactions)],
+                      ['Documents Processed', String(summary.documents)],
+                      ['Validation Errors', String(summary.calc_error)],
+                      ['Potential Anomalies', String(summary.anomalies)],
+                      ['Corrected Reports', String(summary.approved)],
+                      [],
+                      ['Transaction ID', 'Date', 'Entity', 'Reference', 'Doc Type', 'Amount (LKR)', 'Status'],
+                      ...recentTxns.map((t) => [
+                        t.txn_id,
+                        t.date ?? '',
+                        t.party ?? '',
+                        t.reference ?? '',
+                        t.doc_type,
+                        t.recorded_sum !== null ? t.recorded_sum.toFixed(2) : '',
+                        t.status,
+                      ]),
+                    ]
+                    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
+                    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+                    const url = URL.createObjectURL(blob)
+                    const a = document.createElement('a')
+                    a.href = url
+                    a.download = `financial-overview-${chartRange}.csv`
+                    a.click()
+                    URL.revokeObjectURL(url)
+                  }}
                   type="button"
                 >
                   <Download className="lucide lucide-download w-4 h-4 text-white" aria-hidden="true" strokeWidth={1.75} />
@@ -423,10 +465,10 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                 </div>
                 <div className="pt-2.5 border-t border-white/10 flex items-center justify-between text-[11px] font-medium text-slate-300">
                   <span>
-                    {hasData ? 'Avg: —' : 'No data yet'}
+                    {hasData ? (summary.avg_amount !== null ? `Avg: LKR ${summary.avg_amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'Avg: —') : 'No data yet'}
                   </span>
                   <span className="text-white font-semibold">
-                    {hasData ? '— Parsed' : '—'}
+                    {hasData ? (summary.parsed_pct !== null ? `${summary.parsed_pct}% Parsed` : '— Parsed') : '—'}
                   </span>
                 </div>
               </div>
@@ -460,7 +502,7 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                     {hasData ? 'Pipeline Inflow' : 'No data yet'}
                   </span>
                   <span className="font-semibold text-text-main">
-                    {hasData ? '— OCR Valid' : '—'}
+                    {hasData ? (summary.ocr_valid_pct !== null ? `${summary.ocr_valid_pct}% OCR Valid` : '— OCR Valid') : '—'}
                   </span>
                 </div>
               </div>
@@ -525,7 +567,7 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                     {summary.anomalies > 0 ? 'Action required' : 'No data yet'}
                   </span>
                   <span className="font-mono text-[10px] text-text-muted">
-                    Conf —
+                    {summary.anomaly_conf !== null ? `Conf ${summary.anomaly_conf}%` : 'Conf —'}
                   </span>
                 </div>
               </div>
@@ -556,7 +598,7 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                     {summary.approved > 0 ? 'Fully verified' : 'No data yet'}
                   </span>
                   <span className="font-mono text-[10px] text-text-muted">
-                    —
+                    {summary.approved_pct !== null ? `${summary.approved_pct}%` : '—'}
                   </span>
                 </div>
               </div>
@@ -597,6 +639,7 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                   className="flex items-center gap-2 px-3 h-9 bg-white hover:bg-canvas-bg text-text-main border border-border-hairline rounded-md text-xs font-medium transition-colors shadow-xs active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white"
                   disabled={!hasData}
                   id="qa-anomalies"
+                  onClick={() => { window.location.href = '/finsight_ai_anomaly_detection_investigation_executive' }}
                   type="button"
                 >
                   <AlertTriangle className="lucide lucide-alert-triangle w-3.5 h-3.5 text-sem-critical" strokeWidth={1.75} />
@@ -853,11 +896,11 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                             Critical
                           </span>
                           <span className="text-xs text-text-main font-medium">
-                            Unregistered counterparty SWIFT routing
+                            Flagged by Autoencoder / LOF models
                           </span>
                         </div>
                         <span className="text-[13px] font-bold text-sem-critical tabular-nums">
-                          0
+                          {summary.anomalies.toLocaleString()}
                         </span>
                       </div>
                     </div>
@@ -872,6 +915,7 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                     className="px-3.5 h-9 bg-accent-cobalt text-white hover:bg-accent-cobalt-hover transition-colors rounded-md text-xs font-medium flex items-center gap-1.5 shadow-xs active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-accent-cobalt"
                     disabled={summary.anomalies === 0}
                     id="btn-investigate"
+                    onClick={() => { window.location.href = '/finsight_ai_anomaly_detection_investigation_executive' }}
                     type="button"
                   >
                     <span>
@@ -912,19 +956,25 @@ export default function FinsightAiExecutiveDashboardFinalDesignSystem() {
                   <thead>
                     <tr className="bg-canvas-bg border-b border-border-hairline text-[11px] font-semibold text-text-muted uppercase tracking-wider">
                       <th className="py-3 px-4 font-semibold">
+                        Transaction ID
+                      </th>
+                      <th className="py-3 px-4 font-semibold">
+                        Date
+                      </th>
+                      <th className="py-3 px-4 font-semibold">
+                        Entity / Party
+                      </th>
+                      <th className="py-3 px-4 font-semibold">
                         Reference
                       </th>
                       <th className="py-3 px-4 font-semibold">
-                        Activity Description
+                        Doc Type
                       </th>
-                      <th className="py-3 px-4 font-semibold">
-                        Timestamp (EST)
+                      <th className="py-3 px-4 text-right font-semibold">
+                        Amount
                       </th>
-                      <th className="py-3 px-4 w-44 text-left font-semibold">
-                        System Status
-                      </th>
-                      <th className="py-3 px-4 w-36 text-right font-semibold">
-                        Audit Action
+                      <th className="py-3 px-4 text-center font-semibold">
+                        Status
                       </th>
                     </tr>
                   </thead>

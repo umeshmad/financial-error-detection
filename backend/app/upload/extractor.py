@@ -4,7 +4,7 @@ from datetime import date as dt_date, timedelta
 
 import pdfplumber  # reads tables inside PDFs
 
-from .fields import check_receipt, add_invoice_fields, add_receipt_fields, normalize_type, type_from_title
+from .fields import check_receipt, add_invoice_fields, add_receipt_fields, first_party_line, normalize_type, type_from_title
 from .helpers import DATE_PATTERN, clean_date, clean_number
 from .pdf_text import read_file
 
@@ -105,7 +105,7 @@ def extract_invoice(text):
     date = clean_date(match.group(1)) if match else None
 
     # Customer / supplier name: the text after "Bill To", "Supplier", etc.
-    party = lines[0] if lines else None  # default: first line (usually the company name)
+    party = first_party_line(lines)  # default: first non-title line (usually the company name)
     for i, line in enumerate(lines):
         match = re.match(r"^(bill(?:ed)? to|invoice to|customer|supplier|vendor|sold to|"
                          r"received from|paid by)\b[ \t]*[:\-]?[ \t]*(.*)$", line, re.I)
@@ -125,8 +125,11 @@ def extract_invoice(text):
     for line in lines:
         match = re.match(r"^(.*?[A-Za-z].*?)\s+(\d+(?:\.\d+)?)\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})$", line)
         if match:
+            desc = match.group(1).strip()
+            if not desc or re.match(r"^(?:sub[\s-]*total|grand\s*total|total|discount|vat|tax|gst|nbt|amount\s*due|balance\s*due)\b", desc, re.I):
+                continue
             items.append({
-                "description": match.group(1).strip(),
+                "description": desc,
                 "qty": clean_number(match.group(2)),
                 "unit_price": clean_number(match.group(3)),
                 "amount": clean_number(match.group(4)),

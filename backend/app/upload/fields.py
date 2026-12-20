@@ -68,6 +68,18 @@ def cut_at_next_label(text):
     # two-column pages put two fields on one row: "Alpha Traders Invoice No: INV-1" -> "Alpha Traders"
     parts = re.split(r"\s+(?:invoice|inv|receipt|date|due|po|p\.o|tin|vat|ref|customer|supplier|account|currency|terms|payment)\b", text, maxsplit=1, flags=re.I)
     return parts[0].strip()
+def first_party_line(lines):
+    title_re = re.compile(
+        r"^(?:(?:sales|purchase|tax|commercial|proforma|official|original|duplicate|copy)\s+)*"
+        r"(?:invoice|receipt|bill|credit\s+note|debit\s+note|quotation|estimate|statement(?:\s+of\s+account)?)$",
+        re.I,
+    )
+    for line in lines:
+        if not title_re.match(line.strip()):
+            return line
+    return lines[0] if lines else None
+
+
 def find_party(lines, label_words):
     # Finds the customer / supplier NAME (and skips "Customer ID: ..." style lines).
     for index, line in enumerate(lines):
@@ -143,7 +155,12 @@ def read_line_tables(file_bytes, settings=None):
                     row_text = " ".join(c for c in cells if c).lower()
                     if re.search(r"sub[\s-]*total|grand\s*total|total\s*(?:vat|tax|due|amount)|amount\s*due|balance\s*due", row_text):
                         continue
+                    if re.search(r"\b(?:vat|tax|gst|nbt)\s*\(\s*\d+(?:\.\d+)?\s*%\s*\)", row_text):
+                        continue
                     if re.match(r"^(?:total|discount|vat|tax)\b", first):
+                        continue
+                    description = cell_text(cells, columns, "description")
+                    if not description:
                         continue
                     qty = cell_number(cells, columns, "qty")
                     price = cell_number(cells, columns, "unit_price")
@@ -163,7 +180,7 @@ def read_line_tables(file_bytes, settings=None):
                     items.append({
                         "line_no": cell_text(cells, columns, "line_no"),
                         "item_code": cell_text(cells, columns, "item_code"),
-                        "description": cell_text(cells, columns, "description") or "",
+                        "description": description,
                         "qty": qty,
                         "unit_price": price,
                         "discount_pct": cell_number(cells, columns, "discount"),
@@ -197,7 +214,7 @@ def add_invoice_fields(base, text, file_bytes, filename, doc_type):
     number = find_value(text, [r"(?:supplier|vendor)[ \t]*invoice[ \t]*(?:no|number|num|#)\b\.?"], TOKEN) if not is_sales else None
     data["number"] = number or base.get("number")
     # party name and party id (always extract the supplier/vendor, not the customer)
-    party = find_party(lines, r"supplier|vendor|bill[ \t]*from|supplied[ \t]*by") or (lines[0] if lines else None)
+    party = find_party(lines, r"supplier|vendor|bill[ \t]*from|supplied[ \t]*by") or first_party_line(lines)
     if is_sales:
         party_id = find_value(text, [r"(?:supplier|vendor|customer)[ \t]*(?:id|code|no|number)\b\.?"], TOKEN)
         prefixes = [r"supplier", r"vendor", r"customer", r"buyer"]

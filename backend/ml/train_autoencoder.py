@@ -180,7 +180,7 @@ def main():
     parser = argparse.ArgumentParser(
         description="Train one realistic-data Autoencoder for each document type."
     )
-    parser.add_argument("--processed", default="backend/ml/processed_realistic")
+    parser.add_argument("--processed", default="backend/ml/processed_data")
     parser.add_argument(
         "--params",
         default="backend/models/realistic_doc_type_autoencoder/best_params.json",

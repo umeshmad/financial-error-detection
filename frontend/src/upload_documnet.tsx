@@ -47,7 +47,7 @@ export default function FinsightAiDocumentManagementProcessingWorkspace() {
   const [docTypeOverride, setDocTypeOverride] = useState<string>('')
   const hasDocuments = uploadResults.length > 0
   const currentUser = getCurrentUser()
-
+  
   async function uploadFiles(files: FileList) {
     if (!files.length) return
     const form = new FormData()
@@ -85,6 +85,7 @@ export default function FinsightAiDocumentManagementProcessingWorkspace() {
       })
       .catch(() => setSelectedTxn(null))
   }, [selectedDoc?.txn_id])
+
 
   useEffect(() => {
     const dropArea = document.getElementById('drop-area')
@@ -167,7 +168,7 @@ export default function FinsightAiDocumentManagementProcessingWorkspace() {
               <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" data-lucide="receipt" aria-hidden="true" className="lucide lucide-receipt w-4 h-4 text-slate-400"><path d="M12 17V7"></path><path d="M16 8h-6a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H8"></path><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"></path></svg>
               <span>Transactions</span>
             </a>
-            <a className="flex items-center gap-3 px-3 py-2 rounded-[6px] text-slate-300 hover:text-white hover:bg-white/5 transition-colors text-[13px] font-medium" data-path="anomaly-detection" href="/finsight_ai_anomaly_detection_investigation_executive_pro">
+            <a className="flex items-center gap-3 px-3 py-2 rounded-[6px] text-slate-300 hover:text-white hover:bg-white/5 transition-colors text-[13px] font-medium" data-path="anomaly-detection" href="/finsight_ai_anomaly_detection_investigation_executive">
               <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" data-lucide="alert-triangle" aria-hidden="true" className="lucide lucide-alert-triangle w-4 h-4 text-slate-400"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
               <span>Anomaly Detection</span>
             </a>

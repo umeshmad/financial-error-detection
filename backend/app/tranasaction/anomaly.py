@@ -14,7 +14,7 @@ from . import history
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 PROCESSED_DIR = Path(
-    os.getenv("ML_PROCESSED_DIR", str(BASE_DIR / "ml" / "processed_realistic"))
+    os.getenv("ML_PROCESSED_DIR", str(BASE_DIR / "ml" / "processed_data"))
 )
 MODEL_DIR = Path(
     os.getenv(

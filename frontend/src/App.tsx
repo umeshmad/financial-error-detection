@@ -9,7 +9,7 @@ const TransactionsPage = lazy(() => import('./Transaction'))
 
 const pages = [
   {
-    path: 'finsight_ai_anomaly_detection_investigation_executive_pro',
+    path: 'finsight_ai_anomaly_detection_investigation_executive',
     title: 'FinSight AI - Anomaly Detection & Investigation',
     component: AnomalyDetectionPage,
   },

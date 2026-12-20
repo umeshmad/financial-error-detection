@@ -46,6 +46,8 @@ def to_row(t):
 
 def to_detail(db, t):
     document = db.get(models.Document, t.document_id)
+    problems = run_checks(t.doc_type, document.extracted)
+    is_bad = bool(problems)
     anomaly_score = None
     if t.ae_score is not None or t.lof_score is not None:
         from . import anomaly
@@ -57,14 +59,17 @@ def to_detail(db, t):
             lof_thresh = anomaly.threshold_for(t.doc_type, "lof") or 1.0
             ratios.append(float(t.lof_score) / float(lof_thresh))
         ratio = sum(ratios) / len(ratios)
-        conf = max(5, min(99, round(100 / (1 + ratio)))) if t.anomaly else max(70, min(99, round(100 - ratio * 25)))
+        if is_bad:
+            conf = max(5, min(49, round(100 / (1 + ratio))))
+        else:
+            conf = max(80, min(99, round(100 - ratio * 20)))
         anomaly_score = round(1.0 - conf / 100.0, 4)
     return {**to_row(t), "flagged": t.flagged, "approved": t.approved,
             "anomaly": bool(t.anomaly),
             "anomaly_score": anomaly_score,
             "document": {"id": document.id, "file": document.filename, "read_method": document.read_method},
             "extracted": document.extracted,
-            "problems": run_checks(t.doc_type, document.extracted),
+            "problems": problems,
             "breakdown": breakdown(t.doc_type, document.extracted)}
 
 @router.get("/summary")
@@ -72,7 +77,7 @@ def summery(db:Session=Depends(get_db)):
     T = models.Transaction
     latest_ids = (
         select(func.max(T.id))
-        .group_by(T.party, T.reference, T.txn_date, T.doc_type, T.recorded_sum)
+        .group_by(T.party, T.reference, T.txn_date, T.doc_type)
     )
     counts=dict(db.execute(select(T.status,func.count()).where(T.id.in_(latest_ids)).group_by(T.status)).all())
     total=sum(counts.values())
@@ -90,7 +95,7 @@ def list_transactions(search:Optional[str]=None,status:Optional[str]=None,doc_ty
     T = models.Transaction
     latest_ids = (
         select(func.max(T.id))
-        .group_by(T.party, T.reference, T.txn_date, T.doc_type, T.recorded_sum)
+        .group_by(T.party, T.reference, T.txn_date, T.doc_type)
     )
     query = select(T).where(T.id.in_(latest_ids))
     if search:

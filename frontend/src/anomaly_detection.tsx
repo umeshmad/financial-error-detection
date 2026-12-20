@@ -111,7 +111,7 @@ export default function FinsightAiAnomalyDetectionInvestigationExecutivePro() {
               </span>
             </a>
             {/* Active Item: Anomaly Detection */}
-            <a aria-current="page" className="flex items-center gap-3 px-3 py-2 rounded-md transition-colors bg-accent-cobalt text-white font-medium text-[13px] shadow-xs" data-path="anomaly-detection" href="/finsight_ai_anomaly_detection_investigation_executive_pro.html">
+            <a aria-current="page" className="flex items-center gap-3 px-3 py-2 rounded-md transition-colors bg-accent-cobalt text-white font-medium text-[13px] shadow-xs" data-path="anomaly-detection" href="/finsight_ai_anomaly_detection_investigation_executive.html">
               <AlertTriangle aria-hidden="true" className="lucide lucide-alert-triangle w-4 h-4 text-white" fill="none" height="24" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" viewBox="0 0 24 24" width="24" />
               <span>
                 Anomaly Detection
@@ -259,7 +259,7 @@ Automated detection and resolution of transaction discrepancies flagged by AI ve
                     Flagged Invoices
                   </span>
                   <span className="text-[11px] font-mono text-text-muted bg-slate-50 border border-border-hairline px-1.5 py-0.5 rounded">
-                    2.6% total
+                    {summary.flag_rate_pct}% total
                   </span>
                 </div>
                 <div className="mt-2 flex items-baseline justify-between">
@@ -288,9 +288,9 @@ Automated detection and resolution of transaction discrepancies flagged by AI ve
                   </span>
                 </div>
                 <div className="mt-2 flex items-baseline justify-between">
-                  <span className="font-display text-2xl font-bold text-sem-critical tabular-nums">0</span>
+                  <span className="font-display text-2xl font-bold text-sem-critical tabular-nums">{((summary as Record<string, number>).urgent ?? 0).toLocaleString()}</span>
                   <span className="text-xs font-semibold text-sem-critical tabular-nums font-mono">
-                    {hasData ? 'LKR 4.28M at risk' : 'No data yet'}
+                    {hasData ? `LKR ${((summary as Record<string, number>).at_risk ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} at risk` : 'No data yet'}
                   </span>
                 </div>
                 <div className="h-1 w-full bg-slate-100 rounded-full overflow-hidden mt-3">
@@ -311,9 +311,9 @@ Automated detection and resolution of transaction discrepancies flagged by AI ve
                   </span>
                 </div>
                 <div className="mt-2 flex items-baseline justify-between">
-                  <span className="font-display text-2xl font-bold text-text-main tabular-nums">0</span>
+                  <span className="font-display text-2xl font-bold text-text-main tabular-nums">{((summary as Record<string, number>).under_review ?? 0).toLocaleString()}</span>
                   <span className="text-[11px] text-text-muted">
-                    {hasData ? '18 Analysts Active' : 'No data yet'}
+                    {hasData ? 'Pending forensic review' : 'No data yet'}
                   </span>
                 </div>
                 <div className="h-1 w-full bg-slate-100 rounded-full overflow-hidden mt-3">
@@ -330,13 +330,13 @@ Automated detection and resolution of transaction discrepancies flagged by AI ve
                   </span>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-white border border-slate-200 rounded-full shadow-2xs text-[10.5px] font-semibold font-mono text-slate-800">
                     <span className="w-1.5 h-1.5 rounded-full bg-sem-success shrink-0"></span>
-                    {hasData ? '71.8% Cleared' : '—'}
+                    {hasData ? `${(summary as Record<string, number>).cleared_pct ?? 0}% Cleared` : '—'}
                   </span>
                 </div>
                 <div className="mt-2 flex items-baseline justify-between">
-                  <span className="font-display text-2xl font-bold text-text-main tabular-nums">0</span>
+                  <span className="font-display text-2xl font-bold text-text-main tabular-nums">{((summary as Record<string, number>).resolved ?? 0).toLocaleString()}</span>
                   <span className="text-[11px] text-text-muted">
-                    {hasData ? 'Avg 4.2h turnaround' : '—'}
+                    {hasData ? 'Approved & reconciled' : '—'}
                   </span>
                 </div>
                 <div className="h-1 w-full bg-slate-100 rounded-full overflow-hidden mt-3">

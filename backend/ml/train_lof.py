@@ -76,7 +76,7 @@ def main():
     parser = argparse.ArgumentParser(
         description="Train each realistic-data LOF using validation-selected settings."
     )
-    parser.add_argument("--processed", default="backend/ml/processed_realistic")
+    parser.add_argument("--processed", default="backend/ml/processed_data")
     parser.add_argument(
         "--out", default="backend/models/realistic_doc_type_lof_no_bank"
     )

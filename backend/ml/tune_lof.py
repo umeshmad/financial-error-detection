@@ -155,7 +155,7 @@ def main():
     parser = argparse.ArgumentParser(
         description="Tune one LOF configuration per document type using validation data."
     )
-    parser.add_argument("--processed", default="backend/ml/processed_realistic")
+    parser.add_argument("--processed", default="backend/ml/processed_data")
     parser.add_argument("--target-fn", type=int, default=25)
     parser.add_argument(
         "--trials",

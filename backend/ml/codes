@@ -1,9 +1,9 @@
-python backend\ml\preprocess.py --input "C:\HND AI\Final Project\dataset_output\combined_all_data.csv" --out backend\ml\processed_realistic
+python backend\ml\preprocess.py --input "C:\HND AI\Final Project\dataset_output\combined_all_data.csv" --out backend\ml\processed_data
 
-python backend\ml\tune_lof.py --processed backend\ml\processed_realistic --target-fn 10 --max-validation-fp 100 --trials 600
-python backend\ml\train_lof.py --processed backend\ml\processed_realistic --out backend\models\realistic_doc_type_lof_no_bank
+python backend\ml\tune_lof.py --processed backend\ml\processed_data --target-fn 10 --max-validation-fp 100 --trials 600
+python backend\ml\train_lof.py --processed backend\ml\processed_data --out backend\models\realistic_doc_type_lof_no_bank
 
-python backend\ml\tune_autoencoder.py --processed backend\ml\processed_realistic --target-fn 10 --max-validation-fp 100 --trials 300
-python backend\ml\train_autoencoder.py --processed backend\ml\processed_realistic --params backend\models\realistic_doc_type_autoencoder\best_params.json --out backend\models\realistic_doc_type_autoencoder --epochs 500
+python backend\ml\tune_autoencoder.py --processed backend\ml\processed_data --target-fn 10 --max-validation-fp 100 --trials 300
+python backend\ml\train_autoencoder.py --processed backend\ml\processed_data --params backend\models\realistic_doc_type_autoencoder\best_params.json --out backend\models\realistic_doc_type_autoencoder --epochs 500
 
-python backend\ml\evaluater.py --processed backend\ml\processed_realistic --autoencoder-models backend\models\realistic_doc_type_autoencoder --lof-models backend\models\realistic_doc_type_lof_no_bank --target-fn 10 --max-validation-fp 100
+python backend\ml\evaluater.py --processed backend\ml\processed_data --autoencoder-models backend\models\realistic_doc_type_autoencoder --lof-models backend\models\realistic_doc_type_lof_no_bank --target-fn 10 --max-validation-fp 100
